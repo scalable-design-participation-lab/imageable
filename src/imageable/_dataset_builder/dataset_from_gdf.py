@@ -7,13 +7,13 @@ import numpy as np
 from PIL import Image
 from tqdm import tqdm
 
+from imageable._extraction.extract import extract_building_properties
 from imageable._features.height.building_height import HeightEstimationParameters, building_height_from_single_view
 from imageable._features.materials.building_materials import (
     BuildingMaterialProperties,
     get_building_materials_segmentation,
 )
 from imageable._images.camera.camera_parameters import CameraParameters
-from imageable._extraction.extract import extract_building_properties
 
 
 @dataclass
@@ -33,7 +33,8 @@ class DatasetBuildingParameters:
     crs
         The coordinate reference system to use for spatial data. Default is "EPSG:4326".
     height_estimation_parameters
-        Parameters used for building height estimation. If None heights won't be estimated and will be set to none_value.
+        Parameters used for building height estimation. If None heights won't be estimated and will be set to
+        none_value.
     building_material_properties
         Optional properties for building material calculation. If None, default properties will be used.
     include_footprint_features
@@ -51,7 +52,6 @@ class DatasetBuildingParameters:
     none_value: float = float("nan")
 
 
-# ruff: noqa PLR0915
 def dataset_from_gdf(
     dataset_params: DatasetBuildingParameters,
     verbose: bool = False,
@@ -78,7 +78,8 @@ def dataset_from_gdf(
             height_params = HeightEstimationParameters(**vars(height_params))
             height_params.footprint = footprint
             pictures_dir = f"{height_params.pictures_directory}/{footprint_index}"
-            print("pictures dir "+pictures_dir)
+            if verbose:
+                print("pictures dir "+pictures_dir)  # noqa: T201
             height_params.pictures_directory = pictures_dir
             height = building_height_from_single_view(height_params)
         else:
@@ -103,7 +104,7 @@ def dataset_from_gdf(
             camera_parameters.pitch = camera_parameters_dictionary["pitch"]
             camera_parameters.height = camera_parameters_dictionary["height"]
             camera_parameters.width = camera_parameters_dictionary["width"]
-        except Exception:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             img = None
 
         materials = None

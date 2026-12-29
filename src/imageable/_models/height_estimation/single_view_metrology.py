@@ -2,9 +2,8 @@ import numpy as np
 
 
 class SingleViewMetrology:
-    """Pure mathematical functions for height calculation"""
+    """Pure mathematical functions for height calculation."""
 
-    # ruff: noqa PLR0913
     @staticmethod
     def sv_measurement(
         v1: np.ndarray, v2: np.ndarray, v3: np.ndarray, x1: np.ndarray, x2: np.ndarray, zc: float = 2.5
@@ -64,9 +63,7 @@ class SingleViewMetrology:
         pt_bottom: np.ndarray,
         zc: float = 2.5,
     ) -> float:
-        """
-        Cross-ratio based height calculation from heightMeasurement.py lines 144-166
-        """
+        """Cross-ratio based height calculation from heightMeasurement.py lines 144-166."""
         from .processors.line_classifier import LineClassifier  # Import for helper functions
 
         line_vl = LineClassifier.line_coeff(hori_v1, hori_v2)
@@ -83,12 +80,10 @@ class SingleViewMetrology:
 
     @staticmethod
     def calculate_with_cross_ratio_vl(
-        hori_vline:np.ndarray, 
+        hori_vline:np.ndarray,
         vert_v1: np.ndarray, pt_top: np.ndarray, pt_bottom: np.ndarray, zc: float = 2.5
     )-> float:
-        """
-        Cross-ratio with vanishing line from heightMeasurement.py lines 169-192
-        """
+        """Cross-ratio with vanishing line from heightMeasurement.py lines 169-192."""
         from .processors.line_classifier import LineClassifier
 
         line_vl = hori_vline

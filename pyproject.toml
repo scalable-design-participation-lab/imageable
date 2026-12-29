@@ -274,7 +274,7 @@ convention = "numpy"
 known-first-party = ["imageable"]
 
 [tool.ruff.lint.pep8-naming]
-extend-ignore-names = ["X", "X_*", "Xn", "K", "K_inv", "C", "H", "W", "N", "B", "T", "Ws", "A", "F", "FOV", "invK", "L"]
+extend-ignore-names = ["X", "X_*", "Xn", "K", "K_inv", "C", "H", "W", "N", "B", "T", "Ws", "A", "F", "FOV", "invK", "L", "dist_*"]
 
 [tool.ruff.format]
 quote-style = "double"
