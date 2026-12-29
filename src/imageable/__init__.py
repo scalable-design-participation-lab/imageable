@@ -6,30 +6,19 @@ Designed for urban planners, architects, and climate resilience research.
 
 Quick Start
 -----------
+>>> import geopandas as gpd
 >>> import imageable
->>> from shapely.geometry import Polygon
 >>>
->>> # Define building footprint
->>> footprint = Polygon([(0, 0), (10, 0), (10, 20), (0, 20)])
->>>
->>> # Get street view image
->>> image, metadata = imageable.get_image(api_key, footprint)
->>>
->>> # Extract all 43+ properties
->>> props = imageable.get_dataset(api_key, footprint)
->>> print(f"Height: {props.building_height}m")
->>> print(f"Area: {props.projected_area}m²")
+>>> gdf = gpd.read_file("buildings.geojson")
+>>> buildings = imageable.get_building_data_from_gdf(gdf, api_key)
+>>> print(buildings[["building_height", "material_percentages"]])
 
 Modules
 -------
 core
-    High-level API for property extraction
-batch
-    Batch processing for GeoDataFrames (coming soon)
-viz
-    Visualization tools (coming soon)
-models
-    Advanced access to ML models
+    High-level functions
+visualization
+    Maps, charts and the clustering wheel
 """
 
 from __future__ import annotations
@@ -47,7 +36,12 @@ from imageable.core.building_data import (
 
 # Single building / image utilities
 from imageable.core.dataset import get_dataset
-from imageable.core.image import get_image
+from imageable.core.framework import (
+    get_framework_attributes_from_file,
+    get_framework_attributes_from_gdf,
+    get_framework_attributes_from_geojson,
+)
+from imageable.core.image import get_image, load_image
 
 __all__ = [
     # Data classes
@@ -60,7 +54,13 @@ __all__ = [
     "get_building_data_from_geojson",
     # Single building
     "get_dataset",
+    # Framework
+    "get_framework_attributes_from_file",
+    "get_framework_attributes_from_gdf",
+    "get_framework_attributes_from_geojson",
+    # Images
     "get_image",
+    "load_image",
 ]
 # Version tuple for programmatic access
 __version_info__ = tuple(int(x) for x in __version__.split(".")[:3])

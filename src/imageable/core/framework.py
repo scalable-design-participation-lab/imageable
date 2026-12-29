@@ -111,7 +111,7 @@ def get_framework_attributes_from_gdf(
     Parameters
     ----------
     gdf
-        Building footprints with geometry column.
+        Building footprints, one Polygon per row in longitude and latitude (EPSG:4326).
     image_key
         Google Street View API key for image acquisition.
     provider
@@ -125,9 +125,11 @@ def get_framework_attributes_from_gdf(
     all_city_buildings_gdf
         GeoDataFrame containing all city buildings for improved neighbor analysis.
     pictures_directory
-        Directory to save fetched images and metadata when using the API.
+        Directory to save fetched images and metadata when using the API. The attributes of the image are read from
+        it, so without a directory they are None.
     images_dir
-        Directory containing pre-downloaded images named by building ID. If provided, image_key is ignored.
+        Directory with one folder per building ID, each with its image.jpg and metadata.json. If provided,
+        image_key is ignored.
 
     Returns
     -------
@@ -264,9 +266,11 @@ def get_framework_attributes_from_geojson(
     all_city_buildings_gdf
         GeoDataFrame, GeoJSON dict or path to GeoJSON file with all city buildings for improved neighbor analysis.
     pictures_directory
-        Directory to save fetched images and metadata when using the API.
+        Directory to save fetched images and metadata when using the API. The attributes of the image are read from
+        it, so without a directory they are None.
     images_dir
-        Directory containing pre-downloaded images named by building ID. If provided, image_key is ignored.
+        Directory with one folder per building ID, each with its image.jpg and metadata.json. If provided,
+        image_key is ignored.
 
     Returns
     -------
@@ -310,7 +314,7 @@ def get_framework_attributes_from_file(
     footprints_path
         Path to footprints file (GeoJSON, Shapefile, etc.).
     images_dir
-        Directory containing street view images named by building ID.
+        Directory with one folder per building ID, each with its image.jpg and metadata.json.
     id_column
         Column name for building IDs. Auto-generates if not provided.
     neighbor_radius

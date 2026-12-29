@@ -131,9 +131,7 @@ class CameraParametersRefiner:
         view_obtained
             A boolean indicating whether a full view of the building was obtained.
         image
-            The last image taken. If pictures_directory is None, this will be None.
-            This case is useful for when the user just wants the parameters to obtain
-            the image by themselves.
+            The last image taken. None if the image could not be downloaded.
         """
         # Estimate the initial parameters
         params_estimator = CameraParametersEstimator(self.polygon, street_network=self.street_network)
@@ -166,9 +164,10 @@ class CameraParametersRefiner:
                     last_metadata_dict = metadata.to_dict() if metadata is not None else None
                     return camera_parameters, view_obtained, image, last_metadata_dict
 
-                # We just return the camera_parameters
-                # the user will have to fetch the image
-                return camera_parameters, view_obtained, None, last_metadata_dict
+                # The image is returned without saving it
+                image, metadata = fetch_image(api_key, camera_parameters, None, overwrite_image=overwrite_images)
+                last_metadata_dict = metadata.to_dict() if metadata is not None else None
+                return camera_parameters, view_obtained, image, last_metadata_dict
             # Fetch the image
             # If the user asked to save the reel save the image
             if pictures_directory is not None and save_reel:

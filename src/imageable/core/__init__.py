@@ -18,7 +18,12 @@ from imageable.core.building_data import (
 
 # Single building / image utilities
 from imageable.core.dataset import get_dataset
-from imageable.core.image import get_image
+from imageable.core.framework import (
+    get_framework_attributes_from_file,
+    get_framework_attributes_from_gdf,
+    get_framework_attributes_from_geojson,
+)
+from imageable.core.image import get_image, load_image
 
 __all__ = [
     # Data classes
@@ -31,5 +36,11 @@ __all__ = [
     "get_building_data_from_geojson",
     # Single building
     "get_dataset",
+    # Framework
+    "get_framework_attributes_from_file",
+    "get_framework_attributes_from_gdf",
+    "get_framework_attributes_from_geojson",
+    # Images
     "get_image",
+    "load_image",
 ]

@@ -142,15 +142,14 @@ for i, footprint in enumerate(footprints):
 
 ### Pre-Acquisition for Analysis
 ```python
-from imageable import get_image, get_dataset
+from imageable import get_building_data_from_file, get_image
 
-# Step 1: Acquire all images (cacheable)
-for footprint in footprints:
-    get_image(api_key, footprint, save_path="./cache")
+# Step 1: Acquire all images, in one folder per building ID
+for building_id, footprint in zip(gdf["building_id"], gdf.geometry):
+    get_image(api_key, footprint, save_path=f"./cache/{building_id}")
 
-# Step 2: Analyze (uses cache, no new API calls)
-for footprint in footprints:
-    props = get_dataset(api_key, footprint)
+# Step 2: Analyze (uses the saved images, no new API calls)
+buildings = get_building_data_from_file("footprints.geojson", "./cache", id_column="building_id")
 ```
 
 ### Dataset Building

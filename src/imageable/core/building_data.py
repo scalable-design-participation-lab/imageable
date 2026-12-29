@@ -60,7 +60,7 @@ def get_building_data_from_gdf(
     Parameters
     ----------
     gdf
-        Building footprints with geometry column.
+        Building footprints, one Polygon per row in longitude and latitude (EPSG:4326).
     image_key
         Google Street View API key for image acquisition.
     provider
@@ -80,7 +80,8 @@ def get_building_data_from_gdf(
     pictures_directory
         Directory to save fetched images and metadata when using the API.
     images_dir
-        Directory containing pre-downloaded images named by building ID. If provided, image_key is ignored.
+        Directory with one folder per building ID, each with its image.jpg and metadata.json. If provided,
+        image_key is ignored.
 
     Returns
     -------
@@ -198,16 +199,16 @@ def get_building_data_from_file(
     Extract building properties from local footprints and pre-downloaded images.
 
     Use this when you have already downloaded street view images locally.
-    Note: Height estimation requires API access, so heights won't be included.
+    No API key is needed.
 
     Parameters
     ----------
     footprints_path
         Path to footprints file (GeoJSON, Shapefile, etc.).
     images_dir
-        Directory containing street view images named by building ID.
+        Directory with one folder per building ID, each with its image.jpg and metadata.json.
     id_column
-        Column name for building IDs. Must match image filenames.
+        Column name for building IDs. Must match the names of the folders.
     neighbor_radius
         Radius for neighbor analysis in meters.
     output_format
@@ -410,6 +411,7 @@ def _extract_building_data_core(
                 building_material_properties = BuildingMaterialProperties(
                     img = image,
                     verbose = verbose,
+                    return_percentages_and_areas = False,
                     restrict_calculations_to_mask=False
                 )
                 materials_dictionary = get_building_materials_segmentation(building_material_properties)

@@ -5,7 +5,7 @@ A quick guide to acquiring building images with imageable.
 ## Installation
 
 ```bash
-pip install imageable
+pip install urban-imageable
 ```
 
 ## Prerequisites
