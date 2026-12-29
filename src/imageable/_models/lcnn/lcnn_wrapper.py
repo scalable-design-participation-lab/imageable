@@ -27,15 +27,15 @@ class LCNNWrapper(BaseModelWrapper):
 
     Attributes
     ----------
-    config_path : str
+    config_path
         Path to the YAML configuration file.
-    checkpoint_path : str
+    checkpoint_path
         Path to the model checkpoint file.
-    device : str
+    device
         The compute device used for inference.
-    model : Optional[LineVectorizer]
+    model
         The loaded L-CNN model.
-    config : dict
+    config
         Model configuration loaded from YAML.
     """
     MODEL_REPO = "urilp4669/LCNN_Weights"
@@ -53,13 +53,13 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        config : dict, optional
+        config
             Configuration dictionary. If not provided, will load from config_path.
-        config_path : str, optional
+        config_path
             Path to the YAML configuration file.
-        checkpoint_path : str, optional
+        checkpoint_path
             Path to the model checkpoint file.
-        device : str, optional
+        device
             The target device ("cuda", "mps", or "cpu"). If None, it will be auto-detected.
         """
         self.config_path = config_path
@@ -94,7 +94,6 @@ class LCNNWrapper(BaseModelWrapper):
 
         Returns
         -------
-        str
             "cuda", "mps", or "cpu"
         """
         if torch.cuda.is_available():
@@ -109,12 +108,11 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        config_path : str
+        config_path
             Path to the YAML configuration file.
 
         Returns
         -------
-        dict
             Configuration dictionary.
         """
         with open(config_path) as f:
@@ -188,7 +186,6 @@ class LCNNWrapper(BaseModelWrapper):
 
         Returns
         -------
-        bool
             True if the model is loaded, False otherwise.
         """
         return self.model is not None
@@ -199,12 +196,11 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        image : np.ndarray or str
+        image
             Input image as numpy array or path to image file.
 
         Returns
         -------
-        torch.Tensor
             Preprocessed image tensor ready for inference.
         """
         # Load image if path is provided
@@ -239,12 +235,11 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        image : np.ndarray or str
+        image
             Input image as numpy array or path to image file.
 
         Returns
         -------
-        dict
             Dictionary containing:
             - 'lines': Detected line segments as an array of shape (N, 4)
             - 'scores': Confidence scores for each line as an array of shape (N,)
@@ -321,12 +316,11 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        outputs : dict
+        outputs
             Dictionary containing 'lines', 'scores', and 'image_shape'.
 
         Returns
         -------
-        tuple
             Processed lines and scores.
         """
         lines = outputs["lines"]
@@ -347,9 +341,9 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        results : dict
+        results
             Results from predict() method.
-        output_path : str
+        output_path
             Path where to save the results (as .npz file).
         """
         output_path = Path(output_path)
@@ -369,14 +363,13 @@ class LCNNWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        image_paths : list[str]
+        image_paths
             List of paths to images.
-        output_dir : str
+        output_dir
             Directory where to save results.
 
         Returns
         -------
-        list[dict]
             List of results for each image.
         """
         results = []

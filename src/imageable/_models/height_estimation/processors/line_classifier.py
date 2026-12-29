@@ -1,4 +1,5 @@
 import copy
+import logging
 from typing import Any
 
 import numpy as np
@@ -104,7 +105,7 @@ class LineClassifier:
         try:
             clustering = DBSCAN(eps=max_dbscan_dist, min_samples=1).fit(feature_points_arr)
         except (ValueError, KeyError) as e:
-            print(f"Error in clustering {e}")
+            logging.warning("Error in clustering %s", e)
             return None
 
         clustered_lines = []

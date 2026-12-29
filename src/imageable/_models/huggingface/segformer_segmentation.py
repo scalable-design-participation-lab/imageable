@@ -19,16 +19,16 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
     Attributes
     ----------
-    model_name : str
+    model_name
         The Hugging Face model identifier (e.g.,
         "nvidia/segformer-b5-finetuned-ade-640-640").
-    device : str
+    device
         The compute device used for inference. Automatically detected if not provided.
-    model : Optional[SegformerForSemanticSegmentation]
+    model
         The actual pretrained model object loaded via Hugging Face Transformers.
-    processor : Optional[AutoImageProcessor]
+    processor
         The associated processor for pre-processing input images.
-    _ade_palette : list[int]
+    _ade_palette
         The ADE20K RGB color palette used for segmentation visualization.
     """
 
@@ -38,9 +38,9 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        model_name : str
+        model_name
             The Hugging Face model ID or local path.
-        device : Optional[str]
+        device
             The target device ("cuda", "mps", or "cpu"). If None,
             it will be auto-detected.
         """
@@ -69,7 +69,6 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Returns
         -------
-        bool
             True if both components are loaded, False otherwise.
         """
         return self.model is not None and self.processor is not None
@@ -80,12 +79,11 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        image : PIL.Image.Image or np.ndarray
+        image
             Input image to preprocess.
 
         Returns
         -------
-        dict[str, torch.Tensor]
             Preprocessed inputs ready for the model.
         """
         if not self.is_loaded():
@@ -110,12 +108,11 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        outputs : Any
+        outputs
             Raw model outputs.
 
         Returns
         -------
-        np.ndarray
             Segmentation map with class indices.
         """
         logits = outputs.logits
@@ -140,12 +137,11 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        image : PIL.Image.Image or np.ndarray
+        image
             Input image in RGB format.
 
         Returns
         -------
-        np.ndarray
             A 2D array of class indices corresponding to the segmentation map.
         """
         if not self.is_loaded():
@@ -171,14 +167,13 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        seg : np.ndarray
+        seg
             A 2D segmentation map of class indices.
-        mapping : dict
+        mapping
             Dictionary mapping source class indices to target indices.
 
         Returns
         -------
-        np.ndarray
             A remapped version of the segmentation map.
         """
         return self._remap_labels(seg, mapping)
@@ -189,12 +184,11 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        seg : np.ndarray
+        seg
             A 2D array of segmentation class indices.
 
         Returns
         -------
-        PIL.Image.Image
             A color image in mode "P" using the predefined ADE palette.
         """
         return self._apply_palette(seg, self._ade_palette)
@@ -205,7 +199,6 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Returns
         -------
-        str
             "cuda", "mps", or "cpu"
         """
         if torch.cuda.is_available():
@@ -224,14 +217,13 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        seg : np.ndarray
+        seg
             Segmentation result to be remapped.
-        mapping : dict
+        mapping
             Dictionary of class index mappings.
 
         Returns
         -------
-        np.ndarray
             Remapped segmentation map.
         """
         remapped = np.zeros_like(seg, dtype=np.int_)
@@ -249,14 +241,13 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        seg : np.ndarray
+        seg
             2D label map.
-        palette : list[int]
+        palette
             Flat RGB color palette list (e.g., ADE20K style).
 
         Returns
         -------
-        PIL.Image.Image
             Colorized image using mode "P".
         """
         img = Image.fromarray(seg.astype("uint8"), mode="P")
@@ -269,12 +260,11 @@ class SegformerSegmentationWrapper(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        path : str
+        path
             Path to the JSON file containing the flat list of RGB values.
 
         Returns
         -------
-        list[int]
             The loaded RGB color palette.
         """
         path_obj = Path(path)

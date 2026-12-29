@@ -37,7 +37,7 @@ class TestImageAcquisitionConfig:
         """Test custom configuration values."""
         config = ImageAcquisitionConfig(
             api_key="my_key",
-            save_directory="/tmp/images",
+            save_directory="images",
             save_intermediate=True,
             overwrite=False,
             min_floor_ratio=0.001,
@@ -46,7 +46,7 @@ class TestImageAcquisitionConfig:
         )
 
         assert config.api_key == "my_key"
-        assert config.save_directory == "/tmp/images"
+        assert config.save_directory == "images"
         assert config.save_intermediate is True
         assert config.overwrite is False
         assert config.min_floor_ratio == 0.001
@@ -73,7 +73,7 @@ class TestImageAcquisitionResult:
     @pytest.fixture
     def sample_image(self):
         """Create a sample image."""
-        return np.random.randint(0, 255, (640, 640, 3), dtype=np.uint8)
+        return np.random.default_rng().integers(0, 255, (640, 640, 3), dtype=np.uint8)
 
     def test_valid_result(self, sample_image, sample_camera_params):
         """Test a valid acquisition result."""
@@ -143,7 +143,7 @@ class TestAcquireBuildingImage:
                 width=640,
                 height=640,
             )
-            mock_image = np.random.randint(0, 255, (640, 640, 3), dtype=np.uint8)
+            mock_image = np.random.default_rng().integers(0, 255, (640, 640, 3), dtype=np.uint8)
             mock_instance.adjust_parameters.return_value = (mock_camera, True, mock_image, None)
 
             yield mock_instance
@@ -239,7 +239,7 @@ class TestLoadFromCache:
 
         # Create test image
         image_path = tmp_path / "image.jpg"
-        test_image = np.random.randint(0, 255, (640, 640, 3), dtype=np.uint8)
+        test_image = np.random.default_rng().integers(0, 255, (640, 640, 3), dtype=np.uint8)
         Image.fromarray(test_image).save(image_path)
 
         # Create test metadata
@@ -277,7 +277,7 @@ class TestLoadFromCache:
         from PIL import Image
 
         image_path = tmp_path / "image.jpg"
-        test_image = np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)
+        test_image = np.random.default_rng().integers(0, 255, (100, 100, 3), dtype=np.uint8)
         Image.fromarray(test_image).save(image_path)
 
         result = _load_from_cache(tmp_path)
@@ -296,7 +296,7 @@ class TestLoadImageWithMetadata:
 
         # Create test image
         image_path = tmp_path / "image.jpg"
-        test_image = np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
+        test_image = np.random.default_rng().integers(0, 255, (480, 640, 3), dtype=np.uint8)
         Image.fromarray(test_image).save(image_path)
 
         # Create metadata
@@ -323,7 +323,7 @@ class TestLoadImageWithMetadata:
         from PIL import Image
 
         image_path = tmp_path / "image.jpg"
-        test_image = np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
+        test_image = np.random.default_rng().integers(0, 255, (480, 640, 3), dtype=np.uint8)
         Image.fromarray(test_image).save(image_path)
 
         result = load_image_with_metadata(image_path)
@@ -348,7 +348,7 @@ class TestLoadImageWithMetadata:
         # Create image in one location
         image_path = tmp_path / "images" / "test.jpg"
         image_path.parent.mkdir(parents=True)
-        test_image = np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)
+        test_image = np.random.default_rng().integers(0, 255, (100, 100, 3), dtype=np.uint8)
         Image.fromarray(test_image).save(image_path)
 
         # Create metadata in different location

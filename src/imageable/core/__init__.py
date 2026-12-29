@@ -1,5 +1,5 @@
 """
-imageable: Computer Vision Library for Urban Building Analysis
+imageable: Computer Vision Library for Urban Building Analysis.
 
 Extract 43+ building properties from street view images and footprints.
 """
@@ -21,15 +21,15 @@ from imageable.core.dataset import get_dataset
 from imageable.core.image import get_image
 
 __all__ = [
-    # Main API (new)
-    "get_building_data_from_gdf",
-    "get_building_data_from_geojson",
-    "get_building_data_from_file",
-    # Single building
-    "get_dataset",
-    "get_image",
     # Data classes
     "BuildingProperties",
     # Meta
     "__version__",
+    # Main API (new)
+    "get_building_data_from_file",
+    "get_building_data_from_gdf",
+    "get_building_data_from_geojson",
+    # Single building
+    "get_dataset",
+    "get_image",
 ]

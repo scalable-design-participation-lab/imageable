@@ -3,6 +3,7 @@ Complete implementation of HeightCalculator.calculate_heights()
 This is the main orchestration function that ties everything together.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -14,6 +15,11 @@ from .processors.line_classifier import LineClassifier
 from .processors.line_refiner import LineRefiner
 from .single_view_metrology import SingleViewMetrology
 from .vanishing_point import VanishingPointCalculator
+
+MIN_LINE_LENGTH = 10
+MAX_MIDPOINT_DISTANCE = 5
+MIN_GROUPS_TO_FIND_OUTLIERS = 2
+N_STATISTICS = 2
 
 PLTOPTS = {"color": "#33FFFF", "s": 15, "edgecolors": "none", "zorder": 5}
 cmap = plt.get_cmap("jet")
@@ -113,7 +119,7 @@ class HeightCalculator:
             )
 
             if vps is None:
-                print("Error: Could not determine vanishing points")
+                logging.error("Could not determine vanishing points")
                 return None
 
             # Store calculated VP and vline for later use
@@ -147,14 +153,14 @@ class HeightCalculator:
             verticals = self._filter_lines_in_buildings(data.lines, data.line_scores, data.segmentation, vps)
 
             if not verticals:
-                print("No vertical lines found in buildings")
+                logging.warning("No vertical lines found in buildings")
                 return None
 
             # Extend vertical lines to building boundaries
             verticals = self._extend_vertical_lines(verticals, data.segmentation, np.asarray([vps[2, 1], vps[2, 0]]))
 
             if not verticals:
-                print("No lines could be extended to building boundaries")
+                logging.warning("No lines could be extended to building boundaries")
                 return None
 
             # Calculate heights for each vertical line
@@ -163,14 +169,14 @@ class HeightCalculator:
             )
 
             if not ht_set:
-                print("No heights could be calculated")
+                logging.warning("No heights could be calculated")
                 return None
 
             # Cluster lines by height
             grouped_lines = self.line_classifier.cluster_lines_with_centers(ht_set, self.config, using_height=True)
 
             if grouped_lines is None:
-                print("No suitable vertical lines found for clustering")
+                logging.warning("No suitable vertical lines found for clustering")
                 return None
 
             # Visualize results
@@ -198,11 +204,8 @@ class HeightCalculator:
                 "total_lines_processed": len(ht_set),
             }
 
-        except Exception as e:
-            print(f"Error in height calculation: {e!s}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            logging.exception("Error in height calculation")
             return None
 
     def _get_vanishing_points(
@@ -314,8 +317,10 @@ class HeightCalculator:
 
         for line in vertical_lines:
             # refine with VP as before
-            line = self.line_refiner.refine_with_vpt(line, vptz)
-            extd_a, extd_b = self.line_refiner.extend_lines(line[0], line[1], segmentation, self.config)
+            refined_line = self.line_refiner.refine_with_vpt(line, vptz)
+            extd_a, extd_b = self.line_refiner.extend_lines(
+                refined_line[0], refined_line[1], segmentation, self.config
+            )
 
             if len(extd_a) == 0 or len(extd_b) == 0:
                 continue
@@ -410,7 +415,7 @@ class HeightCalculator:
                 continue
 
             line_i = lines[i]
-            if np.linalg.norm(line_i[0] - line_i[1]) < 10:
+            if np.linalg.norm(line_i[0] - line_i[1]) < MIN_LINE_LENGTH:
                 continue
 
             for j in range(i + 1, len(lines)):
@@ -421,7 +426,7 @@ class HeightCalculator:
                 mid_i = (line_i[0] + line_i[1]) / 2
                 mid_j = (line_j[0] + line_j[1]) / 2
 
-                if np.linalg.norm(mid_i - mid_j) < 5:
+                if np.linalg.norm(mid_i - mid_j) < MAX_MIDPOINT_DISTANCE:
                     if line_i[0][0] > line_j[0][0]:
                         line_i[0] = line_j[0]
                     if line_i[1][0] < line_j[1][0]:
@@ -511,10 +516,9 @@ class HeightCalculator:
         # --- outlier threshold based on ratio of medians ---
         all_medians = [g[-2] for g in grouped_lines]
 
-        if len(all_medians) >= 2:
+        if len(all_medians) >= MIN_GROUPS_TO_FIND_OUTLIERS:
             sorted_meds = sorted(all_medians)
             second_largest = sorted_meds[-2]
-            max_median = sorted_meds[-1]
 
             factor = 3.0  # how strict the filter is
             outlier_cutoff = second_largest * factor
@@ -532,14 +536,14 @@ class HeightCalculator:
 
             heights.append([median_height, mean_height])
 
-            for j in range(len(group) - 2):
+            for j in range(len(group) - N_STATISTICS):
                 ht, a, b, *_ = group[j]
                 color = colors_tables[i % len(colors_tables)]
                 (ax_line,) = plt.plot([a[1], b[1]], [a[0], b[0]], c=color, linewidth=3)
                 plt.scatter(a[1], a[0], **PLTOPTS)  # type: ignore[arg-type]
                 plt.scatter(b[1], b[0], **PLTOPTS)  # type: ignore[arg-type]
 
-            if len(group) > 2:
+            if len(group) > N_STATISTICS:
                 ax_legends.append(ax_line)
 
         if ax_legends:
@@ -548,7 +552,6 @@ class HeightCalculator:
                 [f"Building {i + 1}: mean={h[1]:.2f}m, median={h[0]:.2f}m" for i, h in enumerate(heights)]
             )
 
-        #plt.title("Height Estimation Results")
         plt.axis("off")
         plt.show()
 

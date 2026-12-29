@@ -9,10 +9,10 @@ from shapely import Polygon
 from imageable._features.height.building_height import (
     HeightEstimationConfig,
     HeightEstimationParameters,
+    aggregation_no_outliers,
     building_height_from_single_view,
     collect_heights,
     estimate_height_from_image,
-    aggregation_no_outliers,
 )
 from imageable._images.camera.camera_parameters import CameraParameters
 
@@ -231,7 +231,7 @@ class TestBuildingHeightFromSingleView:
         """Create a mock acquisition result."""
         from imageable._images.acquisition import ImageAcquisitionResult
 
-        mock_image = np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
+        mock_image = np.random.default_rng().integers(0, 255, (480, 640, 3), dtype=np.uint8)
         mock_camera = CameraParameters(
             longitude=-71.05,
             latitude=42.36,
@@ -311,7 +311,7 @@ class TestEstimateHeightFromImage:
     @pytest.fixture
     def sample_image(self):
         """Create a sample image."""
-        return np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
+        return np.random.default_rng().integers(0, 255, (480, 640, 3), dtype=np.uint8)
 
     @pytest.fixture
     def sample_camera_params(self):
@@ -379,8 +379,9 @@ class TestEstimateHeightFromImage:
                 "calculator": mock_calc_instance,
             }
 
+    @pytest.mark.usefixtures("mock_models")
     def test_estimate_height_success(
-        self, sample_image, sample_camera_params, sample_polygon, mock_models
+        self, sample_image, sample_camera_params, sample_polygon
     ):
         """Test successful height estimation."""
         height = estimate_height_from_image(
@@ -401,7 +402,7 @@ class TestEstimateHeightFromImage:
             verbose=True,
         )
 
-        height = estimate_height_from_image(
+        estimate_height_from_image(
             sample_image,
             sample_camera_params,
             sample_polygon,

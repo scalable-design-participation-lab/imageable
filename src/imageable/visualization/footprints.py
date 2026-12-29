@@ -3,8 +3,56 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pydeck as pdk
+from matplotlib.colors import Colormap
+
+MATERIAL_NAMES = [
+    "asphalt",
+    "concrete",
+    "metal",
+    "road_marking",
+    "fabric_leather",
+    "glass",
+    "plaster",
+    "plastic",
+    "rubber",
+    "sand",
+    "gravel",
+    "ceramic",
+    "cobblestone",
+    "brick",
+    "grass",
+    "wood",
+    "leaf",
+    "water",
+    "human_body",
+    "sky",
+]
+
+MATERIAL_COLORS = [
+    [160, 160, 160],    # asphalt
+    [220, 220, 220],    # concrete
+    [192, 192, 192],    # metal
+    [255, 215, 0],      # road marking
+    [139, 69, 19],      # fabric/leather
+    [135, 206, 235],    # glass
+    [245, 245, 220],    # plaster
+    [255, 182, 193],    # plastic
+    [0, 0, 0],          # rubber
+    [210, 180, 140],    # sand
+    [169, 169, 169],    # gravel
+    [255, 228, 225],    # ceramic
+    [112, 128, 144],    # cobblestone
+    [178, 34, 34],      # brick
+    [34, 139, 34],      # grass
+    [160, 82, 45],      # wood
+    [34, 139, 34],      # leaf
+    [30, 144, 255],     # water
+    [255, 224, 189],    # human body
+    [135, 206, 250]     # sky
+]
 
 
 def _load_geojson(
@@ -40,13 +88,48 @@ def _compute_view_state(geojson: dict[str, Any]) -> pdk.ViewState:
 def visualize_heights(
     path_geojson: str | dict[str, Any],
     height_column: str = "building_heights",
-    cmap: Callable[[float], tuple[float, float, float]] | None = None,
+    cmap: Colormap | None = None,
     elevation_scale: float = 1.0,
     save_html: str | None = None,
     map_style:str ="https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json",
     view_state: pdk.ViewState = None,
-    default_color: list[int] = [200, 200, 200],
+    default_color: list[int] | None = None,
 ) -> pdk.Deck:
+    """
+    Draw the buildings of a GeoJSON on an interactive 3D map, colored by their height.
+
+    Parameters
+    ----------
+    path_geojson
+        Path to the GeoJSON file, or its content as a dictionary. The coordinates must be in longitude and
+        latitude (EPSG:4326).
+    height_column
+        Name of the property that contains the height of each building.
+    cmap
+        Colormap used to represent the heights, scaled between the minimum and the maximum height.
+        If None, viridis is used.
+    elevation_scale
+        Factor that multiplies the heights when the buildings are drawn.
+    save_html
+        Path where the map is saved as an HTML file. If None, the map is not saved.
+    map_style
+        URL of the style of the basemap, which is the map drawn under the buildings. The default is
+        CARTO Positron without labels, a light gray basemap.
+    view_state
+        Initial position of the camera. If None, the map is centered on the buildings.
+    default_color
+        RGB color, from 0 to 255, of the buildings that have no height. If None, light gray is used.
+
+    Returns
+    -------
+    deck
+        Interactive deck.gl map with the buildings, as a pydeck Deck.
+    """
+    if cmap is None:
+        cmap = plt.get_cmap("viridis")
+    if default_color is None:
+        default_color = [200, 200, 200]
+
     data = _load_geojson(path_geojson)
 
     values = []
@@ -71,17 +154,11 @@ def visualize_heights(
             elevation = 0.0
         else:
             v = float(v)
-            if cmap is not None and max_height > min_height:
-                t = (v - min_height) / (max_height - min_height)
-                r_f, g_f, b_f, *_ = cmap(t)
-                r = int(255 * r_f)
-                g = int(255 * g_f)
-                b = int(255 * b_f)
-            else:
-                t = 0.0 if max_height == min_height else (v - min_height) / (max_height - min_height)
-                r = int(255 * (1 - t))
-                g = int(255 * t)
-                b = 150
+            t = 0.0 if max_height == min_height else (v - min_height) / (max_height - min_height)
+            r_f, g_f, b_f, *_ = cmap(t)
+            r = int(255 * r_f)
+            g = int(255 * g_f)
+            b = int(255 * b_f)
             elevation = v * elevation_scale
 
         properties["r"] = int(r)
@@ -134,53 +211,62 @@ def visualize_materials(
     save_html: str | None = None,
     map_style:str="https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json",
     view_state: pdk.ViewState = None,
-    default_color: list[int] = [200, 200, 200],
-    default_material_names: list[str] = [
-        "asphalt",
-        "concrete",
-        "metal",
-        "road_markiing",
-        "fabric_leather",
-        "glass",
-        "plaster",
-        "plastic",
-        "rubber",
-        "sand",
-        "gravel",
-        "ceramic",
-        "cobblestone",
-        "brick",
-        "grass",
-        "wood",
-        "leaf",
-        "water",
-        "human_body",
-        "sky",
-    ],
-    default_material_colors: list[list[int]] = [
-        [160, 160, 160],        # asphalt
-        [220, 220, 220],    # concrete
-        [192, 192, 192],    # metal
-        [255, 215, 0],      # road marking
-        [139, 69, 19],      # fabric/leather
-        [135, 206, 235],    # glass
-        [245, 245, 220],    # plaster
-        [255, 182, 193],    # plastic
-        [0, 0, 0],          # rubber
-        [210, 180, 140],    # sand
-        [169, 169, 169],    # gravel
-        [255, 228, 225],    # ceramic
-        [112, 128, 144],    # cobblestone
-        [178, 34, 34],      # brick
-        [34, 139, 34],      # grass
-        [160, 82, 45],      # wood
-        [34, 139, 34],      # leaf
-        [30, 144, 255],     # water
-        [255, 224, 189],    # human body
-        [135, 206, 250]     # sky
-    ],
+    default_color: list[int] | None = None,
+    default_material_names: list[str] | None = None,
+    default_material_colors: list[list[int]] | None = None,
     paths_building_images:list[str] | None = None
     ) -> pdk.Deck:
+    """
+    Draw the buildings of a GeoJSON on an interactive 3D map, colored by their dominant material.
+
+    Parameters
+    ----------
+    path_geojson
+        Path to the GeoJSON file, or its content as a dictionary. The coordinates must be in longitude and
+        latitude (EPSG:4326).
+    cmap
+        Colormap used to give each material a color. If None, default_material_colors is used.
+    material_dict_column
+        Name of the property that contains the material percentages of each building, as a dictionary.
+    material_column_names
+        Names of the properties that contain the percentage of each material (e.g. mat_brick_pct). Only used
+        for buildings without a dictionary in material_dict_column.
+    elevation_scale
+        Factor that multiplies the heights when the buildings are drawn.
+    height_column
+        Name of the property that contains the height of each building.
+    save_html
+        Path where the map is saved as an HTML file. If None, the map is not saved.
+    map_style
+        URL of the style of the basemap, which is the map drawn under the buildings. The default is
+        CARTO Positron without labels, a light gray basemap.
+    view_state
+        Initial position of the camera. If None, the map is centered on the buildings.
+    default_color
+        RGB color, from 0 to 255, of the buildings that have no material. If None, light gray is used.
+    default_material_names
+        Names of the materials, in the same order as default_material_colors. They are matched by name with the
+        dictionary keys or the material columns, so the order of those does not matter. If None, MATERIAL_NAMES
+        is used.
+    default_material_colors
+        RGB color, from 0 to 255, of each material, in the same order as default_material_names. If None,
+        MATERIAL_COLORS is used.
+    paths_building_images
+        Paths to the image of each building, in the same order as the buildings in the GeoJSON. The image
+        appears when the mouse is over the building.
+
+    Returns
+    -------
+    deck
+        Interactive deck.gl map with the buildings, as a pydeck Deck.
+    """
+    if default_color is None:
+        default_color = [200, 200, 200]
+    if default_material_names is None:
+        default_material_names = MATERIAL_NAMES.copy()
+    if default_material_colors is None:
+        default_material_colors = MATERIAL_COLORS.copy()
+
     #Open the data
     data = _load_geojson(path_geojson)
     material_order = default_material_names
@@ -193,7 +279,7 @@ def visualize_materials(
     else:
         material_colors = default_material_colors
 
-    material_color_map = {name: color for name, color in zip(material_order, material_colors, strict=False)}
+    material_color_map = {material_order[i]: material_colors[i] for i in range(0,len(material_order))}
 
     def _parse_material_dict(value: dict[str, Any] | str | None) -> dict[str, float] | None:
         if isinstance(value, dict):
@@ -218,20 +304,6 @@ def visualize_materials(
                 values[key] = float(v)
         return values or None
 
-
-    #At this point we have the material colors, now we need to set some heights
-    heights = []
-    for feature in data.get("features", []):
-        v = feature.get("properties", {}).get(height_column)
-        if v is not None:
-            heights.append(v)
-
-    if heights:
-        min_height = float(np.min(heights))
-        max_height = float(np.max(heights))
-    else:
-        min_height = 0.0
-        max_height = 1.0
 
     # Assign the values to the features
     for feature in data.get("features", []):

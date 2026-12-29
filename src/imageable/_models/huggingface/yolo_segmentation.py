@@ -3,9 +3,11 @@ from typing import Any, ClassVar
 import numpy as np
 from huggingface_hub import hf_hub_download, try_to_load_from_cache
 from PIL import Image
-from imageable._models.huggingface.base import HuggingFaceModelWrapper
 from ultralytics import YOLO  # type: ignore[attr-defined]
 from ultralytics.engine.results import Results
+
+from imageable._models.huggingface.base import HuggingFaceModelWrapper
+
 
 class YOLOSegmentationWrapper(HuggingFaceModelWrapper):
     """Segments facades with the YOLO model into the labeled image that the height estimation reads."""
@@ -27,7 +29,7 @@ class YOLOSegmentationWrapper(HuggingFaceModelWrapper):
 
     def load_model(self)->None:
         """Load the YOLO model from model_path, or download it from Hugging Face."""
-        if(not self.model_path is None):
+        if(self.model_path is not None):
             self.model = YOLO(self.model_path)
         else:
             self.download_model()

@@ -1,11 +1,11 @@
 import math
 
 import numpy as np
-from shapely import Polygon
 from pyproj import Transformer
+from shapely import Polygon
 from shapely.ops import transform
 
-
+DIRECTION_TOLERANCE = 1e-9
 
 
 def get_signed_area(polygon: Polygon) -> float:
@@ -150,6 +150,12 @@ def get_convex_hull(points: list[tuple[float, float]], close: bool = False) -> l
     return stack
 
 
+def _get_corner(alpha: float, beta: float, u: np.ndarray, v: np.ndarray, inv_s: float) -> np.ndarray:
+    # Corner builder: solve nu·x = alpha, nv·x = beta
+    # with x = a*u + b*v  -> a = -beta/s, b = alpha/s
+    return np.asarray((-beta * inv_s) * u + (alpha * inv_s) * v)
+
+
 def get_minimum_area_parallelogram(
         hull_points: list[tuple[float, float]],
         eps: float = 1e-12)->list[np.ndarray] | None:
@@ -169,7 +175,7 @@ def get_minimum_area_parallelogram(
     best_corners
         A list of numpy arrays representing the vertices of the minimum area enclosing parallelogram.
     """
-    if len(hull_points) >= 2 and hull_points[0] == hull_points[-1]:
+    if len(hull_points) >= 2 and hull_points[0] == hull_points[-1]:  # noqa: PLR2004
         hull_points = hull_points[:-1]
 
     H = np.asarray(hull_points, dtype=float)
@@ -197,7 +203,7 @@ def get_minimum_area_parallelogram(
     # deduplicate
     uniq:list[tuple[float, float]] = []
     for d in dirs:
-        if not any(abs(d[0] - e[0]) < 1e-9 and abs(d[1] - e[1]) < 1e-9 for e in uniq):
+        if not any(abs(d[0] - e[0]) < DIRECTION_TOLERANCE and abs(d[1] - e[1]) < DIRECTION_TOLERANCE for e in uniq):
             uniq.append(d)
     dir_arrays = [np.array(d) for d in uniq]
     k = len(dir_arrays)
@@ -233,7 +239,7 @@ def get_minimum_area_parallelogram(
         for j in range(i + 1, k):
             v = dir_arrays[j]
             s = u[0] * v[1] - u[1] * v[0]
-            if abs(s) < 1e-9:
+            if abs(s) < DIRECTION_TOLERANCE:
                 continue
 
             nv = np.array([-v[1], v[0]])
@@ -242,20 +248,17 @@ def get_minimum_area_parallelogram(
 
             area = (a1 - a0) * (b1 - b0) / abs(s)
             if area < best_area:
-                # Corner builder: solve nu·x = alpha, nv·x = beta
-                # with x = a*u + b*v  -> a = -beta/s, b = alpha/s
                 inv_s = 1.0 / s
 
-                def corner(alpha:float, beta:float)->np.ndarray:
-                    return np.asarray((-beta * inv_s) * u + (alpha * inv_s) * v)
-
-                lower_left_corner = corner(a0, b0)
-                lower_right_corner = corner(a0, b1)
-                upper_right_corner = corner(a1, b1)
-                upper_left_corner = corner(a1, b0)
+                lower_left_corner = _get_corner(a0, b0, u, v, inv_s)
+                lower_right_corner = _get_corner(a0, b1, u, v, inv_s)
+                upper_right_corner = _get_corner(a1, b1, u, v, inv_s)
+                upper_left_corner = _get_corner(a1, b0, u, v, inv_s)
 
                 best_area = area
-                best_corners = [lower_left_corner, lower_right_corner, upper_right_corner, upper_left_corner, lower_left_corner]
+                best_corners = [
+                    lower_left_corner, lower_right_corner, upper_right_corner, upper_left_corner, lower_left_corner
+                ]
 
     # very unlikely, but keep fallback
     if best_corners is None:
@@ -270,13 +273,10 @@ def get_minimum_area_parallelogram(
         s = u[0] * v[1] - u[1] * v[0]
         inv_s = 1.0 / s
 
-        def corner(alpha:float, beta:float)->np.ndarray:
-            return np.asarray((-beta * inv_s) * u + (alpha * inv_s) * v)
-
-        lower_left_corner = corner(a0, b0)
-        lower_right_corner = corner(a0, b1)
-        upper_right_corner = corner(a1, b1)
-        upper_left_corner = corner(a1, b0)
+        lower_left_corner = _get_corner(a0, b0, u, v, inv_s)
+        lower_right_corner = _get_corner(a0, b1, u, v, inv_s)
+        upper_right_corner = _get_corner(a1, b1, u, v, inv_s)
+        upper_left_corner = _get_corner(a1, b0, u, v, inv_s)
         best_corners = [lower_left_corner, lower_right_corner, upper_right_corner, upper_left_corner, lower_left_corner]
 
     return best_corners

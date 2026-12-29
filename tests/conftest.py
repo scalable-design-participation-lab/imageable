@@ -61,7 +61,7 @@ def neighbor_polygons():
 @pytest.fixture
 def mock_rgb_image():
     """Create a mock RGB image for testing."""
-    return np.random.randint(0, 255, (512, 512, 3), dtype=np.uint8)
+    return np.random.default_rng().integers(0, 255, (512, 512, 3), dtype=np.uint8)
 
 
 @pytest.fixture

@@ -9,16 +9,33 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Colormap, Normalize
 from matplotlib.patches import Circle, Wedge
 from shapely import Polygon
+
 from imageable._utils.geometry.polygons import project_polygon_from_lon_lat_to_mercator
+
+MIN_UPSIDE_DOWN_ANGLE = 90
+MAX_UPSIDE_DOWN_ANGLE = 270
 
 
 class WheelElement:
+    """
+    Encapsulate data of one element to display in a WheelVisualization.
+
+    Parameters
+    ----------
+    data
+        Data to display in the slice: a number (displayed using a colormap), text, an image,
+        or a polygon (used to display footprints).
+    group_name
+        Name that identifies the angular section where the element is located.
+    feature_name
+        Name that identifies the radial section where the element is located.
+    """
 
     def __init__(self,
                  data: float | np.ndarray | str | Polygon,
                  group_name: str,
                  feature_name: str
-                 ):
+                 ) -> None:
 
         self.data = data
         self.group_name = group_name
@@ -26,30 +43,86 @@ class WheelElement:
 
     def assign_matrix_indices(self, group_index: int,
                               feature_index: int) -> None:
+        """
+        Assign the element its indices in the matrix of groups and features, which set its position in the wheel.
 
+        Parameters
+        ----------
+        group_index
+            Angular section index.
+        feature_index
+            Radial section index.
+        """
         self.group_index = group_index
         self.feature_index = feature_index
 
     def assign_position(self, x: float, y: float) -> None:
+        """
+        Assign the element its position in the figure, where the center of the wheel is (0, 0).
+
+        Parameters
+        ----------
+        x
+            Horizontal coordinate of the center of the element.
+        y
+            Vertical coordinate of the center of the element.
+        """
         self.x = x
         self.y = y
 
     def assign_angular_position(self, radius: float, angle: float) -> None:
+        """
+        Assign the element its position in the wheel in polar coordinates.
+
+        Parameters
+        ----------
+        radius
+            Distance from the center of the wheel to the center of the element.
+        angle
+            Angle of the element in radians, measured counterclockwise from the horizontal axis.
+        """
         self.radius = radius
         self.angle = angle
 
     def assign_size(self, size: float) -> None:
+        """
+        Assign the element the size at which it is drawn in the wheel.
+
+        Parameters
+        ----------
+        size
+            Size of the element in the units of the figure. Only images and polygons use it.
+        """
         self.size = size
 
     def draw(self,
              ax: Axes,
-             total_radius: float,
              delta_angle: float,
              delta_r: float,
              color: str = "#000000",
              label: str | None = None,
              gamma: float = 0.8,
              image_scale: float = 0.33) -> None:
+        """
+        Draw the element in its section of the wheel.
+
+        Parameters
+        ----------
+        ax
+            Matplotlib axes on which the element is drawn.
+        delta_angle
+            Angular extension of each slice of the wheel.
+        delta_r
+            Radial width occupied by the element within an angular slice.
+        color
+            Color of the section (used for representing values with a colormap) or color of the polygon to draw.
+        label
+            Text written next to the arc. Only used for numbers.
+        gamma
+            Fraction of the radial width that the arc fills. Only used for numbers.
+        image_scale
+            Scale applied to the size of the image. Only used for images.
+        """
         # numeric -> circular segment (thick arc)
         if isinstance(self.data, (float, int)):
             inner_r = self.radius - delta_r / 2
@@ -75,7 +148,7 @@ class WheelElement:
                 tx = text_r * np.cos(self.angle)
                 ty = text_r * np.sin(self.angle)
                 angle_deg = (np.degrees(self.angle) + 90) % 360
-                if 90 < angle_deg < 270:
+                if MIN_UPSIDE_DOWN_ANGLE < angle_deg < MAX_UPSIDE_DOWN_ANGLE:
                     angle_deg += 180
                 t = ax.text(
                     tx, ty, label,
@@ -125,7 +198,7 @@ class WheelElement:
             text_x = text_radius * np.cos(self.angle)
             text_y = text_radius * np.sin(self.angle)
             angle_deg = (np.degrees(self.angle) + 90) % 360
-            if 90 < angle_deg < 270:
+            if MIN_UPSIDE_DOWN_ANGLE < angle_deg < MAX_UPSIDE_DOWN_ANGLE:
                 angle_deg += 180
             ax.text(
                 text_x,
@@ -160,6 +233,27 @@ class WheelElement:
 
 
 class WheelVisualization:
+    """
+    Arrange a list of wheel elements in a wheel, where each angular slice corresponds to a group (e.g. city)
+    and each ring corresponds to a feature (e.g. height).
+
+    Parameters
+    ----------
+    elements
+        Elements to display. Groups and features are placed in the order in which they first appear in the list:
+        groups counterclockwise, and features from the center outwards.
+    radius_size
+        Radius of the wheel.
+    reduction_factor
+        Factor that multiplies the size of the images and polygons, so that they fit in their section.
+    image_scale
+        Factor that multiplies the size of the images only, after reduction_factor. It must be greater than 0.
+        An image larger than its section is cut at the borders of the section.
+    image_outer_boost
+        Fraction by which the image scale increases from the innermost ring to the outermost ring.
+        With 0, all the rings use the same scale.
+    """
+
     def __init__(self,
                  elements: list[WheelElement],
                  radius_size: float = 10.0,
@@ -187,9 +281,11 @@ class WheelVisualization:
         self.radius_size = radius_size
         self.reduction_factor = reduction_factor
         if image_scale <= 0:
-            raise ValueError("image_scale must be > 0.")
+            msg = "image_scale must be > 0."
+            raise ValueError(msg)
         if image_outer_boost < 0:
-            raise ValueError("image_outer_boost must be >= 0.")
+            msg = "image_outer_boost must be >= 0."
+            raise ValueError(msg)
         self.image_scale = image_scale
         self.image_outer_boost = image_outer_boost
 
@@ -219,11 +315,10 @@ class WheelVisualization:
             self.initial_and_final_radii.append((initial_radius, final_radius))
 
     def _assign_sizes(self, reduction_factor: float = 0.8) -> None:
-        index = 0
         delta_angle = 2 * np.pi / self.n_groups
-        for e in self.elements:
-            initial_radius, final_radius = self.initial_and_final_radii[index]
-            index += 1
+        for i in range(0,len(self.elements)):
+            e = self.elements[i]
+            initial_radius, final_radius = self.initial_and_final_radii[i]
             max_area = (1 / 2) * (final_radius ** 2 - initial_radius ** 2) * delta_angle
             size = np.sqrt(max_area / np.pi) * reduction_factor
             e.assign_size(size)
@@ -236,8 +331,8 @@ class WheelVisualization:
         return self.image_scale * (1.0 + self.image_outer_boost * layer_fraction)
 
     def draw_wheel(self,
-                   cmap: Colormap = plt.get_cmap("viridis"),
-                   contour_color: str | list[str] = "red",
+                   cmap: Colormap | None = None,
+                   contour_color: str | list[str] | None = None,
                    figure_width: float = 8.0,
                    figure_height: float = 8.0,
                    circle_linewidth: float = 0.6,
@@ -254,15 +349,64 @@ class WheelVisualization:
                    scale_polygons:bool = False,
                    logarithmic_scaling_polygons:bool = False
                    ) -> None:
-        
+        """
+        Draw the wheel in a new Matplotlib figure.
+
+        Parameters
+        ----------
+        cmap
+            Colormap used to code the numbers. Each feature is scaled between its own minimum and maximum across groups.
+            If None, viridis is used.
+        contour_color
+            Color of the circles and of the lines that separate the slices. If None, scaffold_color is used. It can also
+            be a list with two more colors than features. The first one is for the lines, and the others are for the
+            circles, from the center outwards.
+        figure_width
+            Width of the figure, in inches.
+        figure_height
+            Height of the figure, in inches.
+        circle_linewidth
+            Width of the circles and of the lines that separate the slices.
+        label_features
+            Whether to write the name of each numeric feature next to its ring.
+        scaffold_alpha
+            Opacity of the circles.
+        radial_alpha
+            Opacity of the lines that separate contiguous slices.
+        scaffold_color
+            Color of the circles and of the lines that separate the slices. Only used if contour_color is None.
+        footprint_color
+            Color of the polygons.
+        show_feature_colorbars
+            Whether to draw a colorbar for each numeric feature below the wheel.
+        save_path
+            Path where the figure is saved. If None, the figure is not saved.
+        group_label_boost
+            How far from the center the names of the groups are written. Larger values move them outwards.
+        wedge_gamma
+            Fraction of the radial width of the ring that the arcs of the numbers fill.
+        n_ticks
+            Number of ticks in each colorbar.
+        scale_polygons
+            Whether to scale the polygons by their area. The polygons must be in longitude and latitude (EPSG:4326).
+        logarithmic_scaling_polygons
+            Whether to scale by the logarithm of the area instead. Only used if scale_polygons is True.
+        """
+        if cmap is None:
+            cmap = plt.get_cmap("viridis")
+
         center = (0, 0)
         radius_delta = self.radius_size / self.n_features
         radius_list = [i * radius_delta for i in range(self.n_features + 2)]
         fig, ax = plt.subplots(figsize=(figure_width, figure_height))
 
+        if contour_color is None:
+            contour_color = scaffold_color
+
         if isinstance(contour_color, (list, tuple)):
             if len(contour_color) < len(radius_list):
-                raise ValueError("Not enough colors provided for each contour circle.")
+                msg = "Not enough colors provided for each contour circle."
+                raise ValueError(msg)
             circle_colors = contour_color
         else:
             circle_colors = [contour_color] * len(radius_list)
@@ -270,7 +414,7 @@ class WheelVisualization:
         for r, c in zip(radius_list, circle_colors, strict=False):
             circle = Circle(
                 center, r,
-                color=scaffold_color,
+                color=c,
                 fill=False,
                 lw=circle_linewidth,
                 alpha=scaffold_alpha
@@ -290,7 +434,7 @@ class WheelVisualization:
             y_end = (self.radius_size + radius_delta) * np.sin(angle)
             ax.plot(
                 [0, x_end], [0, y_end],
-                color=scaffold_color,
+                color=line_color,
                 lw=circle_linewidth,
                 alpha=radial_alpha,
                 linestyle="-"
@@ -332,7 +476,6 @@ class WheelVisualization:
 
                 e.draw(
                     ax,
-                    total_radius=self.radius_size,
                     delta_angle=delta_theta,
                     delta_r=radius_delta,
                     color=color,
@@ -342,7 +485,6 @@ class WheelVisualization:
             elif isinstance(e.data, np.ndarray):
                 e.draw(
                     ax,
-                    total_radius=self.radius_size,
                     delta_angle=delta_theta,
                     delta_r=radius_delta,
                     color="black",
@@ -351,7 +493,6 @@ class WheelVisualization:
             elif isinstance(e.data, str):
                 e.draw(
                     ax,
-                    total_radius=self.radius_size,
                     delta_angle=delta_theta,
                     delta_r=radius_delta,
                     color="black"
@@ -371,7 +512,7 @@ class WheelVisualization:
                     max_area = np.max(all_areas)
                     if(not logarithmic_scaling_polygons):
                         current_size = e.size
-                        #We will take the current size as the max size. 
+                        #We will take the current size as the max size.
                         new_size = (current_size/max_area)*area
                         e.assign_size(new_size)
                     else:
@@ -382,7 +523,6 @@ class WheelVisualization:
 
                 e.draw(
                     ax,
-                    total_radius=self.radius_size,
                     delta_angle=delta_theta,
                     delta_r=radius_delta,
                     color=footprint_color
@@ -416,12 +556,12 @@ class WheelVisualization:
                 fontweight="semibold",
                 color="#111111",
                 zorder=60,
-                bbox=dict(
-                    boxstyle="round,pad=0.18",
-                    facecolor="white",
-                    edgecolor="none",
-                    alpha=0.85
-                )
+                bbox={
+                    "boxstyle": "round,pad=0.18",
+                    "facecolor": "white",
+                    "edgecolor": "none",
+                    "alpha": 0.85
+                }
             )
             t.set_path_effects([pe.withStroke(linewidth=2.5, foreground="white", alpha=0.9)])
 
@@ -464,23 +604,24 @@ class WheelVisualization:
                     y = bottom_pad + (n_rows - 1 - row) * row_block
 
                     cax = fig.add_axes((x, y, cb_width, cb_height))
+                    colorbar_max = vmax
                     if np.isclose(vmin, vmax):
-                        vmax = vmin + 1e-9
-                    norm = Normalize(vmin=vmin, vmax=vmax)
+                        colorbar_max = vmin + 1e-9
+                    norm = Normalize(vmin=vmin, vmax=colorbar_max)
                     sm = ScalarMappable(norm=norm, cmap=cmap)
                     cb = fig.colorbar(sm, cax=cax, orientation="horizontal")
                     tick_labels = None
-                    if(n_ticks == 2 or n_ticks == None):
-                        cb.set_ticks([vmin, vmax])
-                        cb.set_ticklabels([f"{vmin:.2f}", f"{vmax:.2f}"])
+                    if(n_ticks == 2 or n_ticks == None):  # noqa: E711, PLR1714, PLR2004
+                        cb.set_ticks([vmin, colorbar_max])
+                        cb.set_ticklabels([f"{vmin:.2f}", f"{colorbar_max:.2f}"])
                         cb.ax.tick_params(labelsize=7, pad=1)
                         tick_labels = cb.ax.get_xticklabels()
                     else:
-                        tick_values = list(np.linspace(vmin, vmax, n_ticks))
+                        tick_values = list(np.linspace(vmin, colorbar_max, n_ticks))
                         cb.set_ticks(tick_values)
                         cb.set_ticklabels([f"{val:.2f}" for val in tick_values])
                         tick_labels = cb.ax.get_xticklabels()
-                    if len(tick_labels) >= 2:
+                    if len(tick_labels) >= 2:  # noqa: PLR2004
                         tick_labels[0].set_horizontalalignment("left")
                         tick_labels[-1].set_horizontalalignment("right")
                     cb.outline.set_linewidth(0.4) # type: ignore[operator]

@@ -1,4 +1,6 @@
 
+import logging
+
 import numpy as np
 import numpy.typing as npt
 import torch
@@ -66,7 +68,7 @@ class DistanceRegressorWrapper(BaseModelWrapper):
                 filename=self.CKPT_FILENAME,
                 force_download=force_download,  # << key
             )
-        except Exception:
+        except (OSError, ValueError):
             return None
 
     def _maybe_set_valid_ckpt(self) -> None:
@@ -85,6 +87,7 @@ class DistanceRegressorWrapper(BaseModelWrapper):
                 in_dim_ckpt = state[first_w_key].shape[1]
                 return bool(in_dim_ckpt == self.input_dim)
             except Exception:
+                logging.exception("Could not read the checkpoint %s", path)
                 return False
 
         # 1) try cache / existing
@@ -99,7 +102,7 @@ class DistanceRegressorWrapper(BaseModelWrapper):
             self.ckpt_path = fresh
             return
 
-        # 3) still no match -> don’t use any ckpt (train/use scratch)
+        # 3) still no match -> don't use any ckpt (train/use scratch)
         self.ckpt_path = None
 
 
@@ -120,8 +123,12 @@ class DistanceRegressorWrapper(BaseModelWrapper):
             self._target_mode = ckpt.get("target_mode", "none")
             ymean = ckpt.get("y_mean", None)
             ystd  = ckpt.get("y_std",  None)
-            self._y_mean = torch.as_tensor(ymean, dtype=torch.float32, device=self.device) if ymean is not None else None
-            self._y_std  = torch.as_tensor(ystd,  dtype=torch.float32, device=self.device) if ystd  is not None else None
+            self._y_mean = (
+                torch.as_tensor(ymean, dtype=torch.float32, device=self.device) if ymean is not None else None
+            )
+            self._y_std  = (
+                torch.as_tensor(ystd,  dtype=torch.float32, device=self.device) if ystd  is not None else None
+            )
 
         self._loaded = True
 
@@ -136,7 +143,8 @@ class DistanceRegressorWrapper(BaseModelWrapper):
 
     def _inverse_target(self, y_pred_tensor: torch.Tensor) -> np.ndarray:
         if self._target_mode == "standard":
-            assert self._y_mean is not None and self._y_std is not None
+            assert self._y_mean is not None
+            assert self._y_std is not None
             y = y_pred_tensor * (self._y_std + 1e-8) + self._y_mean
             return y.detach().cpu().numpy()
         if self._target_mode == "log1p":
@@ -207,8 +215,12 @@ def train_distance_regressor(
     wrapper._mean = torch.tensor(x_mean.squeeze(0), dtype=torch.float32, device=wrapper.device)
     wrapper._std  = torch.tensor(x_std.squeeze(0),  dtype=torch.float32, device=wrapper.device)
     wrapper._target_mode = target_mode
-    wrapper._y_mean = torch.tensor(y_save_mean, dtype=torch.float32, device=wrapper.device) if y_save_mean is not None else None
-    wrapper._y_std  = torch.tensor(y_save_std,  dtype=torch.float32, device=wrapper.device) if y_save_std  is not None else None
+    wrapper._y_mean = (
+        torch.tensor(y_save_mean, dtype=torch.float32, device=wrapper.device) if y_save_mean is not None else None
+    )
+    wrapper._y_std  = (
+        torch.tensor(y_save_std,  dtype=torch.float32, device=wrapper.device) if y_save_std  is not None else None
+    )
 
     # Build model; load ckpt only if valid (matching input_dim). Otherwise stays scratch.
     wrapper.load_model()
@@ -230,11 +242,11 @@ def train_distance_regressor(
     for _ in range(epochs):
         model.train()
         for xb, yb in dl_tr:
-            xb = xb.to(wrapper.device)
-            yb = yb.to(wrapper.device)
+            xb_device = xb.to(wrapper.device)
+            yb_device = yb.to(wrapper.device)
             opt.zero_grad()
-            pred = model(xb).squeeze(-1)
-            loss = loss_fn(pred, yb)
+            pred = model(xb_device).squeeze(-1)
+            loss = loss_fn(pred, yb_device)
             if loss_scale != 1.0:
                 loss = loss * loss_scale
             loss.backward()
@@ -244,10 +256,10 @@ def train_distance_regressor(
         with torch.no_grad():
             val_losses = []
             for xb, yb in dl_va:
-                xb = xb.to(wrapper.device)
-                yb = yb.to(wrapper.device)
-                pred = model(xb).squeeze(-1)
-                vloss = loss_fn(pred, yb)
+                xb_device = xb.to(wrapper.device)
+                yb_device = yb.to(wrapper.device)
+                pred = model(xb_device).squeeze(-1)
+                vloss = loss_fn(pred, yb_device)
                 if loss_scale != 1.0:
                     vloss = vloss * loss_scale
                 val_losses.append(vloss.item())

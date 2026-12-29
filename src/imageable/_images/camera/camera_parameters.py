@@ -63,7 +63,6 @@ class CameraParameters:
 
         Returns
         -------
-        dict
             Dictionary containing camera parameters.
         """
         return asdict(self)

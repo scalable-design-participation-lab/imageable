@@ -58,15 +58,17 @@ class LineParameterSelectionModel(BaseModelWrapper):
 
             n_clusters = self.corr_model.pretrained.n_clusters
             if len(self.param_values) != n_clusters:
-                raise LineScoreTableMismatchError(
+                msg = (
                     f"{self.VALUES_FILE} holds {len(self.param_values)} values but the correction "
                     f"model has {n_clusters} clusters. Re-run line_threshold_retraining.ipynb "
                     f"against the current model, and clear ~/.cache/huggingface/hub if the table "
                     f"came from there."
                 )
+                raise LineScoreTableMismatchError(msg)
 
             return self.param_values[predicted_cluster]
-        raise RuntimeError("Model not loaded. Call load_model() before predict().")
+        msg = "Model not loaded. Call load_model() before predict()."
+        raise RuntimeError(msg)
     def is_loaded(self)->bool:
         return (self.corr_model is not None and self.corr_model.is_loaded()) and (self.param_values is not None)
 
@@ -102,5 +104,6 @@ class LineParameterSelectionModel(BaseModelWrapper):
             file_path = cached
 
         if file_path is None:
-            raise ValueError("Could not download model from huggingface")
+            msg = "Could not download model from huggingface"  # type: ignore[unreachable]
+            raise ValueError(msg)
         self.param_values = joblib.load(file_path)

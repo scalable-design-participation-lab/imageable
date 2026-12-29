@@ -403,7 +403,7 @@ class TestIntegration:
         mock_props = BuildingProperties()
         mock_extract.return_value = mock_props
 
-        result = get_building_data_from_gdf(
+        get_building_data_from_gdf(
             multi_building_gdf,
             "test_api_key",
             id_column="building_id",

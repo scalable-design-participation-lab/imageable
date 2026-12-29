@@ -201,7 +201,7 @@ class TestShapeFeatures:
         """Test complexity on rectangular mask."""
         calc = ImageCalculator(white_image, rectangular_mask)
         complexity = calc.mask_complexity()
-        # Complexity = perimeter / area
+        # The complexity is the perimeter divided by the area
         expected = 240.0 / (60 * 60)
         assert complexity == pytest.approx(expected, rel=0.1)
 
@@ -272,7 +272,8 @@ class TestFacadeFeatures:
         avg_y = calc.average_window_y(window_mask)
 
         # With two windows on left and right, x should be somewhere in the middle
-        assert avg_x > 20 and avg_x < 80
+        assert avg_x > 20
+        assert avg_x < 80
         assert avg_y > 0
 
     def test_door_position(self, white_image, rectangular_mask, door_mask):
@@ -292,7 +293,8 @@ class TestFacadeFeatures:
 
         n_windows = calc.number_of_windows(window_mask, max_k=10)
         # Should detect approximately 2 clusters
-        assert n_windows >= 1 and n_windows <= 5
+        assert n_windows >= 1
+        assert n_windows <= 5
 
     def test_number_of_doors_one(self, white_image, rectangular_mask, door_mask):
         """Test counting one door."""
@@ -424,13 +426,13 @@ class TestEdgeCases:
 
     def test_random_image(self, rectangular_mask):
         """Test with random noise image."""
-        random_img = np.random.randint(0, 256, (100, 100, 3), dtype=np.uint8)
+        random_img = np.random.default_rng().integers(0, 256, (100, 100, 3), dtype=np.uint8)
         calc = ImageCalculator(random_img, rectangular_mask)
 
         features = calc.extract_all_features()
 
         # All values should be valid
-        for key, value in features.items():
+        for value in features.values():
             assert not np.isnan(value)
             assert not np.isinf(value)
 

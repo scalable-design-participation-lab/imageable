@@ -1,6 +1,5 @@
-from typing import Literal, cast
-
-from imageable._version import __version__
+import logging
+from typing import TYPE_CHECKING, Literal, cast
 
 import geopandas as gpd
 import matplotlib.pyplot as plt
@@ -9,54 +8,139 @@ import seaborn as sns
 from matplotlib.axes import Axes
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
-from matplotlib.figure import Figure
 from matplotlib.patches import Patch
+
+from imageable._version import __version__
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
 
 def display_footprints_categorical(
     gdf: gpd.GeoDataFrame,
     column: str,
     colors: list[str] | None = None,
+    width: int = 12,
+    height: int = 10,
+    add_basemap: bool = False,
+    basemap_source: str = "OpenStreetMap.Mapnik",
+    basemap_api_key: str | None = None,
     category_order: list[str] | None = None,
-    ax: Axes | None = None,
+    buffer_meters: float = 0.0,
+    n_rows_legend: int | None = None,
+    subtitle_fontsize: int = 24,
     title: str | None = None,
+    save_path: str | None = None,
+    dpi: int = 300,
     subtitle: str | None = None,
     title_y: float = 1.14,
     subtitle_y: float = 1.03,
+    title_fontsize: int = 36,
+    legend_fontsize: int | None = None,
+    annotate_counts: bool = True,
+    base_gdf: gpd.GeoDataFrame | None = None,
+    base_alpha: float = 0.6,
+    focus_on_gdf_bounds: bool = True,
+    ax: Axes | None = None,
     legend_orientation: Literal["vertical", "horizontal"] = "horizontal",
     legend_outside: bool = True,
     legend_y_offset: float = 0.02,
     legend_on_figure: bool = True,
-    n_rows_legend: int | None = None,
-    title_fontsize: int = 36,
-    annot_fontsize: int = 24,
-    legend_fontsize: int | None = None,
-    annotate_counts: bool = True,
     counts_in_subtitle: bool = False,
-    width: int = 12,
-    height: int = 10,
-    base_gdf: gpd.GeoDataFrame | None = None,
     base_color: str = "#6272a4",
-    base_alpha: float = 0.6,
-    buffer_meters: float = 0.0,
     base_buffer_meters: float | None = None,
-    focus_on_gdf_bounds: bool = True,
     clip_base_to_gdf_bounds: bool = True,
     bounds_pad: float = 0.0,
-    add_basemap: bool = False,
-    basemap_source: str = "OpenStreetMap.Mapnik",
     basemap_attribution: bool = False,
-    basemap_api_key: str | None = None,
-    save_path: str | None = None,
-    dpi: int = 300,
 )-> None:
+    """
+    Draw a styled choropleth map of building footprints. The property shown is categorical.
+
+    Parameters
+    ----------
+    gdf
+        Buildings to draw.
+    column
+        Name of the column that contains the categorical variable to display.
+    colors
+        Colors of the categories, in the same order as category_order. If None, the hsv palette of seaborn is used.
+    width
+        Width of the figure, in inches. Only used if ax is None.
+    height
+        Height of the figure, in inches. Only used if ax is None.
+    add_basemap
+        Whether to draw a basemap under the buildings.
+    basemap_source
+        Name of the basemap in contextily (e.g. CartoDB.Positron).
+    basemap_api_key
+        API key of the basemap provider, if it needs one.
+    category_order
+        Order of the categories in the legend.
+    buffer_meters
+        Distance, in meters, by which the footprints are enlarged so that they are easier to see.
+    n_rows_legend
+        Number of rows of the legend.
+    subtitle_fontsize
+        Font size of the subtitle.
+    title
+        Title of the map.
+    save_path
+        Path where the figure is saved. If None, the figure is not saved.
+    dpi
+        Resolution of the saved figure, in dots per inch.
+    subtitle
+        Text written under the title.
+    title_y
+        Vertical position of the title, where 0 is the bottom of the map and 1 is the top.
+    subtitle_y
+        Vertical position of the subtitle, where 0 is the bottom of the map and 1 is the top.
+    title_fontsize
+        Font size of the title.
+    legend_fontsize
+        Font size of the legend. If None, subtitle_fontsize is used.
+    annotate_counts
+        Whether to write the number of buildings of each category.
+    base_gdf
+        Other buildings to draw under the main ones in a single color (e.g. all the buildings of the city).
+    base_alpha
+        Opacity of the buildings of base_gdf.
+    focus_on_gdf_bounds
+        Whether to limit the map to the area covered by gdf.
+    ax
+        Matplotlib axes on which the map is drawn. If None, a new figure is created.
+    legend_orientation
+        Whether the categories of the legend go in one row (horizontal) or in one column (vertical). Only used
+        if n_rows_legend is None.
+    legend_outside
+        Whether to place the legend at the height set by legend_y_offset. If False, the legend is placed inside
+        the map.
+    legend_y_offset
+        Vertical position of the legend, where 0 is the bottom and 1 is the top. Only used if legend_outside
+        is True.
+    legend_on_figure
+        Whether legend_y_offset is measured on the whole figure. If False, it is measured on the map.
+    counts_in_subtitle
+        Whether to write the number of buildings in the subtitle instead of the legend. Only used if subtitle
+        is None.
+    base_color
+        Color of the buildings of base_gdf.
+    base_buffer_meters
+        Distance, in meters, by which the buildings of base_gdf are enlarged. If None, buffer_meters is used.
+    clip_base_to_gdf_bounds
+        Whether to draw only the buildings of base_gdf that are in the area covered by gdf.
+    bounds_pad
+        Margin added around the area covered by gdf. It is in meters if there is a basemap or a buffer, and in
+        the units of the coordinates of gdf otherwise.
+    basemap_attribution
+        Whether to write the attribution of the basemap on the map.
+    """
     created_ax = False
     if ax is None:
         fig, ax = plt.subplots(figsize=(width, height))
         created_ax = True
 
     if legend_fontsize is None:
-        legend_fontsize = annot_fontsize
+        legend_fontsize = subtitle_fontsize
 
     plot_gdf = gdf.copy()
     base_to_plot = base_gdf.copy() if base_gdf is not None else None
@@ -69,11 +153,13 @@ def display_footprints_categorical(
     )
     if needs_mercator:
         if plot_gdf.crs is None:
-            raise ValueError("`gdf.crs` is required when buffering in meters.")
+            msg = "`gdf.crs` is required when buffering in meters."
+            raise ValueError(msg)
         plot_gdf = plot_gdf.to_crs(epsg=3857)
         if base_to_plot is not None:
             if base_to_plot.crs is None:
-                raise ValueError("`base_gdf.crs` is required when buffering in meters.")
+                msg = "`base_gdf.crs` is required when buffering in meters."
+                raise ValueError(msg)
             base_to_plot = base_to_plot.to_crs(epsg=3857)
 
     if buffer_meters > 0:
@@ -118,37 +204,26 @@ def display_footprints_categorical(
                     joiner = "&" if "?" in provider["url"] else "?"
                     provider["url"] = f"{provider['url']}{joiner}key={{key}}"
             ctx.add_basemap(ax, source=provider, attribution=None if basemap_attribution else False)
-        except Exception as e:
-            print(f"basemap failed: {e}")
+        except (OSError, KeyError, ValueError, TypeError) as e:
+            logging.warning("basemap failed: %s", e)
 
     if base_to_plot is not None:
         base_to_plot.plot(ax=ax, color=base_color, edgecolor="none", alpha=base_alpha)
 
     categories = plot_gdf[column].dropna().unique().tolist()
+    categories_with_color = categories
     if category_order is not None:
         ordered_categories = [category for category in category_order if category in categories]
         unordered_categories = [category for category in categories if category not in ordered_categories]
         categories = ordered_categories + unordered_categories
-    category_to_color = {}
+        categories_with_color = list(category_order) + unordered_categories
     if colors is None:
         palette = sns.color_palette("hsv", len(categories))
     else:
-        if category_order is not None:
-            for i, category in enumerate(category_order):
-                if i < len(colors):
-                    category_to_color[category] = colors[i]
-
-        if len(colors) >= len(categories):
-            palette = colors[:len(categories)]
-        else:
-            extra_count = len(categories) - len(colors)
-            extra_colors = sns.color_palette("hsv", extra_count)
-            palette = list(colors) + list(extra_colors)
-
-    if len(category_to_color) > 0:
-        for i, category in enumerate(categories):
-            if category in category_to_color:
-                palette[i] = category_to_color[category]
+        extra_count = max(0, len(categories_with_color) - len(colors))
+        extra_colors = sns.color_palette("hsv", extra_count)
+        category_to_color = dict(zip(categories_with_color, list(colors) + list(extra_colors), strict=False))
+        palette = [category_to_color[category] for category in categories]
 
     legend_handles = []
     subtitle_bits = []
@@ -177,7 +252,7 @@ def display_footprints_categorical(
             transform=ax.transAxes,
             ha="center",
             va="bottom",
-            fontsize=annot_fontsize,
+            fontsize=subtitle_fontsize,
             family="monospace",
             color="#000000",
         )
@@ -189,7 +264,7 @@ def display_footprints_categorical(
             transform=ax.transAxes,
             ha="center",
             va="bottom",
-            fontsize=annot_fontsize,
+            fontsize=subtitle_fontsize,
             family="monospace",
             color="#000000",
         )
@@ -251,7 +326,7 @@ def display_footprints_continuous(
     title_y: float = 1.14,
     subtitle_y: float = 1.03,
     title_fontsize: int = 36,
-    annot_fontsize: int = 24,
+    subtitle_fontsize: int = 24,
     colorbar_label: str | None = None,
     colorbar_fontsize: int = 16,
     colorbar_orientation: Literal["vertical", "horizontal"] = "vertical",
@@ -274,6 +349,79 @@ def display_footprints_continuous(
     save_path: str | None = None,
     dpi: int = 300,
 )-> None:
+    """
+    Draw a styled choropleth map of building footprints. The property shown is continuous.
+
+    Parameters
+    ----------
+    gdf
+        Buildings to draw.
+    column
+        Name of the column that contains the continuous variable to display. Buildings without a value are not drawn.
+    cmap
+        Colormap used to represent the values.
+    ax
+        Matplotlib axes on which the map is drawn. If None, a new figure is created.
+    title
+        Title of the map.
+    subtitle
+        Text written under the title.
+    title_y
+        Vertical position of the title, where 0 is the bottom of the map and 1 is the top.
+    subtitle_y
+        Vertical position of the subtitle, where 0 is the bottom of the map and 1 is the top.
+    title_fontsize
+        Font size of the title.
+    subtitle_fontsize
+        Font size of the subtitle.
+    colorbar_label
+        Text written next to the colorbar. If None, the name of the column is used.
+    colorbar_fontsize
+        Font size of the label of the colorbar. The numbers of the colorbar are slightly smaller.
+    colorbar_orientation
+        Whether the colorbar goes under the map (horizontal) or to its right (vertical).
+    min_quantile
+        Quantile of the values, from 0 to 1, where the colormap starts. Buildings with lower values get the first
+        color. If None, the colormap starts at the minimum value.
+    max_quantile
+        Quantile of the values, from 0 to 1, where the colormap ends. Buildings with higher values get the last
+        color. If None, the colormap ends at the maximum value.
+    width
+        Width of the figure, in inches. Only used if ax is None.
+    height
+        Height of the figure, in inches. Only used if ax is None.
+    base_gdf
+        Other buildings to draw under the main ones in a single color (e.g. all the buildings of the city).
+    base_color
+        Color of the buildings of base_gdf.
+    base_alpha
+        Opacity of the buildings of base_gdf.
+    buffer_meters
+        Distance, in meters, by which the footprints are enlarged so that they are easier to see.
+    base_buffer_meters
+        Distance, in meters, by which the buildings of base_gdf are enlarged. If None, buffer_meters is used.
+    focus_on_gdf_bounds
+        Whether to limit the map to the area covered by gdf. If False, the map also covers the buildings of
+        base_gdf that are drawn. It must be True if add_basemap is True.
+    clip_base_to_gdf_bounds
+        Whether to draw only the buildings of base_gdf that touch the rectangle around gdf. If False, all the
+        buildings of base_gdf are drawn.
+    bounds_pad
+        Margin added around the area covered by gdf. It is in meters if there is a basemap or a buffer, and in
+        the units of the coordinates of gdf otherwise.
+    add_basemap
+        Whether to draw a basemap under the buildings.
+    basemap_source
+        Name of the basemap in contextily (e.g. CartoDB.Positron).
+    basemap_attribution
+        Whether to write the attribution of the basemap on the map.
+    basemap_api_key
+        API key of the basemap provider, if it needs one.
+    save_path
+        Path where the figure is saved. If None, the figure is not saved.
+    dpi
+        Resolution of the saved figure, in dots per inch.
+    """
     created_ax = False
     if ax is None:
         fig, ax = plt.subplots(figsize=(width, height))
@@ -290,11 +438,13 @@ def display_footprints_continuous(
     )
     if needs_mercator:
         if plot_gdf.crs is None:
-            raise ValueError("`gdf.crs` is required when buffering in meters.")
+            msg = "`gdf.crs` is required when buffering in meters."
+            raise ValueError(msg)
         plot_gdf = plot_gdf.to_crs(epsg=3857)
         if base_to_plot is not None:
             if base_to_plot.crs is None:
-                raise ValueError("`base_gdf.crs` is required when buffering in meters.")
+                msg = "`base_gdf.crs` is required when buffering in meters."
+                raise ValueError(msg)
             base_to_plot = base_to_plot.to_crs(epsg=3857)
 
     if buffer_meters > 0:
@@ -339,14 +489,15 @@ def display_footprints_continuous(
                     joiner = "&" if "?" in provider["url"] else "?"
                     provider["url"] = f"{provider['url']}{joiner}key={{key}}"
             ctx.add_basemap(ax, source=provider, attribution=None if basemap_attribution else False)
-        except Exception as e:
-            print(f"basemap failed: {e}")
+        except (OSError, KeyError, ValueError, TypeError) as e:
+            logging.warning("basemap failed: %s", e)
 
     if base_to_plot is not None:
         base_to_plot.plot(ax=ax, color=base_color, edgecolor="none", alpha=base_alpha)
 
     if column not in plot_gdf.columns:
-        raise ValueError(f"Column '{column}' not found in GeoDataFrame.")
+        msg = f"Column '{column}' not found in GeoDataFrame."
+        raise ValueError(msg)
 
     values = np.asarray(plot_gdf[column], dtype=float)
     valid_mask = ~np.isnan(values)
@@ -354,14 +505,18 @@ def display_footprints_continuous(
     valid_values = values[valid_mask]
 
     if len(valid_values) == 0:
-        raise ValueError(f"Column '{column}' has no valid numeric values to plot.")
+        msg = f"Column '{column}' has no valid numeric values to plot."
+        raise ValueError(msg)
 
     if min_quantile is not None and not (0.0 <= min_quantile <= 1.0):
-        raise ValueError("`min_quantile` must be between 0 and 1.")
+        msg = "`min_quantile` must be between 0 and 1."
+        raise ValueError(msg)
     if max_quantile is not None and not (0.0 <= max_quantile <= 1.0):
-        raise ValueError("`max_quantile` must be between 0 and 1.")
+        msg = "`max_quantile` must be between 0 and 1."
+        raise ValueError(msg)
     if min_quantile is not None and max_quantile is not None and min_quantile > max_quantile:
-        raise ValueError("`min_quantile` cannot be greater than `max_quantile`.")
+        msg = "`min_quantile` cannot be greater than `max_quantile`."
+        raise ValueError(msg)
 
     qmin = 0.0 if min_quantile is None else min_quantile
     qmax = 1.0 if max_quantile is None else max_quantile
@@ -408,7 +563,7 @@ def display_footprints_continuous(
             transform=ax.transAxes,
             ha="center",
             va="bottom",
-            fontsize=annot_fontsize,
+            fontsize=subtitle_fontsize,
             family="monospace",
             color="#000000",
         )

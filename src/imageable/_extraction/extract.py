@@ -16,6 +16,8 @@ from .building import BuildingProperties
 from .footprint import extract_footprint_properties
 from .image import ImageCalculator
 
+RGB_DIMENSIONS = 3
+
 
 def extract_building_properties(
     building_id: str,
@@ -72,7 +74,6 @@ def extract_building_properties(
 
     Returns
     -------
-    BuildingProperties
         Complete property object with all extracted features.
 
     Examples
@@ -191,7 +192,6 @@ def batch_extract_properties(
 
     Returns
     -------
-    List[BuildingProperties]
         List of property objects for all buildings.
 
     Example
@@ -308,7 +308,6 @@ def extract_from_image_path(
 
     Returns
     -------
-    BuildingProperties
         Extracted properties.
     """
     from PIL import Image
@@ -320,7 +319,7 @@ def extract_from_image_path(
     mask = None
     if mask_path:
         mask = np.array(Image.open(mask_path))
-        if len(mask.shape) == 3:
+        if len(mask.shape) == RGB_DIMENSIONS:
             mask = mask[:, :, 0]  # Take first channel if RGB
         mask = mask > 0  # Ensure binary
 

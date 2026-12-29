@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PIL import Image
@@ -9,8 +9,10 @@ from tqdm import tqdm
 from imageable._images.camera.building_observation import ObservationPointEstimator
 from imageable._images.camera.camera_parameters import CameraParameters
 from imageable._images.download import _save_metadata, fetch_image
-from imageable._images.image import ImageMetadata
 from imageable._models.huggingface.floor_sky_ratio_calculator import FloorSkyRatioCalculator
+
+if TYPE_CHECKING:
+    from imageable._images.image import ImageMetadata
 
 
 class CameraParametersEstimator:

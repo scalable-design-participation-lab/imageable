@@ -150,8 +150,8 @@ class TestEngineeredProperties:
 
     def test_complexity_comparison(self, square_polygon, complex_polygon):
         """Test complexity calculation for different shapes.
-        
-        Note: Complexity is defined as perimeter/area. Smaller shapes with 
+
+        Note: Complexity is defined as perimeter/area. Smaller shapes with
         relatively longer perimeters have higher complexity values.
         The square (0.001 x 0.001) has a higher perimeter-to-area ratio
         than the larger L-shape.

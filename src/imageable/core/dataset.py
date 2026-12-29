@@ -22,22 +22,21 @@ def get_dataset(
 
     Parameters
     ----------
-    key : str
+    key
         Google Street View API key.
-    building_footprint : shapely.Polygon
+    building_footprint
         Building footprint geometry.
-    neighbor_radius : float, default=100.0
+    neighbor_radius
         Radius for neighbor analysis (meters).
-    crs : str, default="EPSG:4326"
+    crs
         Coordinate reference system.
-    image : ndarray, optional
+    image
         Pre-fetched street view image.
-    verbose : bool, default=False
+    verbose
         Print progress information.
 
     Returns
     -------
-    BuildingProperties
         Dataclass containing all 43+ extracted properties.
 
     Examples
@@ -57,4 +56,5 @@ def get_dataset(
         neighbor_radius=neighbor_radius,
         crs=crs,
         street_view_image=image,
+        verbose=verbose,
     )

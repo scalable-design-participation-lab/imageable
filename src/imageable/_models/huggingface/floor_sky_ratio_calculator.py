@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import torch
 from huggingface_hub import hf_hub_download, try_to_load_from_cache
@@ -7,6 +9,8 @@ from ultralytics.engine.results import Results
 
 from imageable._models.huggingface.base import HuggingFaceModelWrapper
 from imageable._utils.masks.mask_operations import get_mask_centroid, get_mask_limits
+
+MASK_THRESHOLD = 0.5
 
 
 class FloorSkyRatioCalculator(HuggingFaceModelWrapper):
@@ -35,11 +39,13 @@ class FloorSkyRatioCalculator(HuggingFaceModelWrapper):
                 assert self.model is not None, "Model loading failed from cache."
                 self.model.to(self.device)
 
-            model_path = hf_hub_download(repo_id = self.model_repo, filename = self.filename)
+            model_path = hf_hub_download(
+                repo_id = self.model_repo, filename = self.filename, force_download = force_download
+            )
             self.model = YOLO(model_path)
             self.model.to(self.device)
-        except Exception as e:
-            print(f"Error loading model: {e}")
+        except Exception:
+            logging.exception("Error loading model")
             self.model = None
 
     def is_loaded(self) -> bool:
@@ -62,16 +68,15 @@ class FloorSkyRatioCalculator(HuggingFaceModelWrapper):
 
         Parameters
         ----------
-        outputs : ultralytics.engine.results.Results
+        outputs
             The YOLO model output.
-        sky_label : str
+        sky_label
             Class name for sky.
-        floor_label : str
+        floor_label
             Class name for sidewalk/floor.
 
         Returns
         -------
-        dict
             {
                 "sky_ratio": float,
                 "floor_ratio": float,
@@ -101,7 +106,7 @@ class FloorSkyRatioCalculator(HuggingFaceModelWrapper):
         facade_masks = []
         # Get whole binary masks
         for mask, name in zip(mask_array, class_names, strict=False):
-            binary = mask > 0.5
+            binary = mask > MASK_THRESHOLD
             if name == sky_label:
                 sky_mask |= binary
             elif name == floor_label:

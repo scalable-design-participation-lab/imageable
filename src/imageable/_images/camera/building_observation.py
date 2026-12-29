@@ -15,6 +15,8 @@ from imageable._utils.geometry.polygons import (
 )
 from imageable._utils.geometry.ray_geometry import get_closest_ray_intersection
 
+MAX_BUFFER = 10000
+
 
 class ObservationPointEstimator:
     """
@@ -152,7 +154,7 @@ class ObservationPointEstimator:
         buffer = buffer_constant * pred_meters
 
         point = self.polygon.centroid
-        if buffer > 10000:
+        if buffer > MAX_BUFFER:
             buffer = 600
         try:
             if self.street_network is not None:
@@ -194,6 +196,7 @@ class ObservationPointEstimator:
                 candidate_idxs = list(self.street_network.sindex.intersection(clip_polygon.bounds))
                 candidates = self.street_network.iloc[candidate_idxs]
             except Exception:
+                logging.exception("Could not use the spatial index of the streets")
                 candidates = self.street_network
             clipped = candidates[candidates.intersects(clip_polygon)]
             if clipped.empty:

@@ -108,8 +108,10 @@ class ClusterWeightedEnsembleWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        X : (n_samples, n_features)
-        y : (n_samples,)
+        X
+            (n_samples, n_features)
+        y
+            (n_samples,)
         """
         if(X is None or y is None):
             msg = "X and y must be provided to load_model."
@@ -117,7 +119,7 @@ class ClusterWeightedEnsembleWrapper(BaseModelWrapper):
         X = np.asarray(X)
         y = np.asarray(y)
 
-        # ---- SCALE IF NEEDED ----
+        # Scale if needed.
         if self.scaler is not None:
             X = self.scaler.fit_transform(X)
         # X is now the "training X" used throughout
@@ -175,13 +177,13 @@ class ClusterWeightedEnsembleWrapper(BaseModelWrapper):
                 stop = v is not None
                 x_stop = X_val_complete if stop else None
                 y_stop = y_val if stop else None
-                w_stop = np.where(v, 1.0, w_out) if stop else None
+                w_stop = np.where(v, 1.0, w_out) if v is not None else None
             else:
                 x_fit, y_fit = X_complete[mask], y[mask]
                 sample_weight = None
                 stop = v is not None and int(v.sum()) >= self.min_validation_size
                 x_stop = X_val_complete[v] if stop else None
-                y_stop = y_val[v] if stop else None
+                y_stop = y_val[v] if stop and y_val is not None else None
                 w_stop = None
             if stop:
                 model.set_params(early_stopping_rounds=self.early_stopping_rounds)

@@ -10,15 +10,17 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from numpy.typing import NDArray
 from PIL import Image
-from shapely.geometry import Polygon
 
 from imageable._images.camera.camera_adjustment import CameraParametersRefiner
 from imageable._images.camera.camera_parameters import CameraParameters
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+    from shapely.geometry import Polygon
 
 
 @dataclass
@@ -180,7 +182,7 @@ def acquire_building_image(
             stored["adjustment_success"] = refinement_success
             with metadata_path.open("w") as f:
                 json.dump(stored, f, indent=2)
-        except Exception:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
     return ImageAcquisitionResult(
@@ -237,7 +239,7 @@ def _load_from_cache(save_dir: Path) -> ImageAcquisitionResult | None:
             from_cache=True,
         )
 
-    except Exception:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
@@ -272,7 +274,8 @@ def load_image_with_metadata(
     image_path = Path(image_path)
 
     if not image_path.exists():
-        raise FileNotFoundError(f"Image not found: {image_path}")
+        msg = f"Image not found: {image_path}"
+        raise FileNotFoundError(msg)
 
     image = np.array(Image.open(image_path))
 
@@ -306,7 +309,7 @@ def load_image_with_metadata(
                 width=cam_dict.get("width", image.shape[1]),
                 height=cam_dict.get("height", image.shape[0]),
             )
-        except Exception:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass  # Use defaults if metadata parsing fails
 
     return ImageAcquisitionResult(

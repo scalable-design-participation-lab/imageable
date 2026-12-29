@@ -1,7 +1,7 @@
-from dataclasses import dataclass
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import geopandas as gpd
 import numpy as np
@@ -17,6 +17,8 @@ from imageable._utils.image_quality.image_quality_operations import (
     get_sky_and_ground_ratios,
 )
 from imageable.core.building_data import (
+    HeightMode,
+    OutputFormat,
     ProviderType,
     _extract_building_data_core,
     _load_geojson_to_gdf,
@@ -25,6 +27,35 @@ from imageable.core.building_data import (
 
 @dataclass
 class FrameworkAttributes:
+    """
+    Encapsulate attributes computed by our framework.
+
+    Parameters
+    ----------
+    building_height
+        Corrected building height (from applying the CTP).
+    isoperimetric_quotient
+        Isoperimetric quotient obtained from the footprint.
+    complexity
+        Complexity of the footprint.
+    vegetation_pct
+        Fraction of the building's view occupied by vegetation.
+    sharpness
+        Variance of the gray image of the building filtered with a Laplacian operator.
+    facade_ratio
+        Fraction of the building's view occupied by facades.
+    sky_ratio
+        Fraction of the building's view occupied by sky.
+    ground_ratio
+        Fraction of the building's view occupied by ground.
+    refinement_success
+        Whether a full view of the building was retrieved.
+    n_lines
+        Number of lines detected in the image.
+    line_confidence
+        Mean detection confidence of the lines detected in the image.
+    """
+
     building_height: float | None = None
     isoperimetric_quotient: float | None = None
     complexity: float | None = None
@@ -37,7 +68,15 @@ class FrameworkAttributes:
     n_lines: int | None = None
     line_confidence: float | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
+        """
+        Return a dictionary representation of the FrameworkAttributes instance.
+
+        Returns
+        -------
+        object_dictionary
+            Dictionary representation of the object.
+        """
         object_dictionary = {}
         object_dictionary["building_height"] = self.building_height
         object_dictionary["isoperimetric_quotient"] = self.isoperimetric_quotient
@@ -65,15 +104,47 @@ def get_framework_attributes_from_gdf(
     all_city_buildings_gdf: gpd.GeoDataFrame | None = None,
     pictures_directory: str | Path | None = None,
     images_dir: str | Path | None = None,
-) -> list[Dict[str, Any]]:
-    output_format = "dict"
-    height_mode = "cluster_then_predict"
+) -> list[dict[str, Any]]:
+    """
+    Compute the attributes used by our height estimation method selection framework from a GeoDataFrame.
+
+    Parameters
+    ----------
+    gdf
+        Building footprints with geometry column.
+    image_key
+        Google Street View API key for image acquisition.
+    provider
+        Provider for street view imagery.
+    id_column
+        Column name for building IDs. Auto-generates if not provided.
+    neighbor_radius
+        Radius for neighbor analysis in meters.
+    verbose
+        Print progress information.
+    all_city_buildings_gdf
+        GeoDataFrame containing all city buildings for improved neighbor analysis.
+    pictures_directory
+        Directory to save fetched images and metadata when using the API.
+    images_dir
+        Directory containing pre-downloaded images named by building ID. If provided, image_key is ignored.
+
+    Returns
+    -------
+    framework_results
+        List with the dictionary representation of the FrameworkAttributes object of each building,
+        which encapsulates the framework attributes.
+    """
+    output_format: OutputFormat = "dict"
+    height_mode:HeightMode = "cluster_then_predict_yolo"
 
     if not isinstance(gdf, gpd.GeoDataFrame):
-        raise TypeError(f"Expected GeoDataFrame, got {type(gdf).__name__}")
+        msg = f"Expected GeoDataFrame, got {type(gdf).__name__}"
+        raise TypeError(msg)
 
     if gdf.empty:
-        raise ValueError("GeoDataFrame is empty")
+        msg = "GeoDataFrame is empty"
+        raise ValueError(msg)
 
     images_dir = Path(images_dir) if images_dir is not None else None
 
@@ -90,17 +161,23 @@ def get_framework_attributes_from_gdf(
         all_city_buildings_gdf=all_city_buildings_gdf,
         pictures_directory=pictures_directory,
     )
+    assert isinstance(results, list)
 
     framework_results = []
     framework_images_dir = images_dir
     if framework_images_dir is None and pictures_directory is not None:
         framework_images_dir = Path(pictures_directory)
 
-    lcnn_model = None
-    sky_ground_model = None
-    facade_model = None
+    assets_dir = Path(__file__).resolve().parents[1] / "assets"
+    lcnn_model = LCNNWrapper(config_path=str(assets_dir / "wireframe.yaml"))
+    sky_ground_model = FloorSkyRatioCalculator()
+    facade_model = SegformerSegmentationWrapper(
+        model_name="nvidia/segformer-b5-finetuned-ade-640-640",
+        palette_path=str(assets_dir / "ade20k_palette.json"),
+    )
 
     for result in results:
+
         building_height = result.get("building_height", None)
         isoperimetric_quotient = result.get("isoperimetric_quotient", None)
         complexity = result.get("complexity", None)
@@ -128,15 +205,6 @@ def get_framework_attributes_from_gdf(
                     refinement_success = data.get("adjustment_success", None)
 
                 image = np.array(Image.open(image_path).convert("RGB"))
-
-                if lcnn_model is None:
-                    assets_dir = Path(__file__).resolve().parents[1] / "assets"
-                    lcnn_model = LCNNWrapper(config_path=str(assets_dir / "wireframe.yaml"))
-                    sky_ground_model = FloorSkyRatioCalculator()
-                    facade_model = SegformerSegmentationWrapper(
-                        model_name="nvidia/segformer-b5-finetuned-ade-640-640",
-                        palette_path=str(assets_dir / "ade20k_palette.json"),
-                    )
 
                 sharpness = get_sharpness(image)
                 facade_ratio = get_facade_ratio(image, facade_model)
@@ -175,7 +243,37 @@ def get_framework_attributes_from_geojson(
     all_city_buildings_gdf: str | Path | dict[str, Any] | gpd.GeoDataFrame | None = None,
     pictures_directory: str | Path | None = None,
     images_dir: str | Path | None = None,
-) -> list[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
+    """
+    Compute the attributes used by our height estimation method selection framework from a GeoJSON file or dict.
+
+    Parameters
+    ----------
+    source
+        Path to GeoJSON file or GeoJSON dict/FeatureCollection.
+    image_key
+        Google Street View API key for image acquisition.
+    provider
+        Provider for street view imagery.
+    id_column
+        Column name for building IDs. Auto-generates if not provided.
+    neighbor_radius
+        Radius for neighbor analysis in meters.
+    verbose
+        Print progress information.
+    all_city_buildings_gdf
+        GeoDataFrame, GeoJSON dict or path to GeoJSON file with all city buildings for improved neighbor analysis.
+    pictures_directory
+        Directory to save fetched images and metadata when using the API.
+    images_dir
+        Directory containing pre-downloaded images named by building ID. If provided, image_key is ignored.
+
+    Returns
+    -------
+    framework_results
+        List with the dictionary representation of the FrameworkAttributes object of each building,
+        which encapsulates the framework attributes.
+    """
     gdf = _load_geojson_to_gdf(source)
 
     if all_city_buildings_gdf is not None:
@@ -202,14 +300,41 @@ def get_framework_attributes_from_file(
     neighbor_radius: float = 100.0,
     verbose: bool = False,
     all_city_buildings_gdf: str | Path | dict[str, Any] | gpd.GeoDataFrame | None = None,
-) -> list[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
+    """
+    Compute the attributes used by our height estimation method selection framework in cases where
+    building views have been pre-computed. This method skips the collection of new images.
+
+    Parameters
+    ----------
+    footprints_path
+        Path to footprints file (GeoJSON, Shapefile, etc.).
+    images_dir
+        Directory containing street view images named by building ID.
+    id_column
+        Column name for building IDs. Auto-generates if not provided.
+    neighbor_radius
+        Radius for neighbor analysis in meters.
+    verbose
+        Print progress information.
+    all_city_buildings_gdf
+        GeoDataFrame, GeoJSON dict or path to GeoJSON file with all city buildings for improved neighbor analysis.
+
+    Returns
+    -------
+    framework_results
+        List with the dictionary representation of the FrameworkAttributes object of each building,
+        which encapsulates the framework attributes.
+    """
     footprints_path = Path(footprints_path)
     images_dir = Path(images_dir)
 
     if not footprints_path.exists():
-        raise FileNotFoundError(f"Footprints file not found: {footprints_path}")
+        msg = f"Footprints file not found: {footprints_path}"
+        raise FileNotFoundError(msg)
     if not images_dir.exists():
-        raise FileNotFoundError(f"Images directory not found: {images_dir}")
+        msg = f"Images directory not found: {images_dir}"
+        raise FileNotFoundError(msg)
 
     gdf = _load_geojson_to_gdf(footprints_path)
 

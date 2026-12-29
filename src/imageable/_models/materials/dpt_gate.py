@@ -177,17 +177,17 @@ class DPTGateConfig:
 
     Attributes
     ----------
-    model_type : str
+    model_type
         A hint string for the backend (e.g., "dpt_hybrid"). Not used internally unless you
         implement an auto-loader.
-    checkpoint_path : Optional[Path]
+    checkpoint_path
         Path to the DPT ADE20K checkpoint, if you implement auto-loading.
-    device : str
+    device
         Torch device string ("cuda", "cpu", "mps").
-    net_size : int
+    net_size
         Square inference size for the backend; inputs will be resized to (net_size, net_size)
         if your predictor expects that. The output will be resized back to the original size.
-    thresholds : Dict[str, float]
+    thresholds
         Per-class score thresholds for producing boolean masks.
         Keys used here: "building", "road", "sidewalk". The "building" mask is formed by OR-ing
         multiple ADE20K classes: {"house", "skyscraper", "building"} using this same threshold.
@@ -281,9 +281,9 @@ class DPTGate:
         """
         Parameters
         ----------
-        config : DPTGateConfig
+        config
             Configuration (device, thresholds, net_size, etc.).
-        predictor : Optional[Callable[[PIL.Image.Image], np.ndarray]]
+        predictor
             A callable that returns ADE20K logits (C,H,W) for a given RGB image.
             If None, gate acts as a no-op (all-False masks).
         """
@@ -330,12 +330,11 @@ class DPTGate:
 
         Parameters
         ----------
-        image : PIL.Image.Image | np.ndarray
+        image
             RGB image, any size. If ndarray, expected shape (H,W,3), dtype uint8 or float in [0,1].
 
         Returns
         -------
-        Dict[str, np.ndarray]
             Boolean masks of shape (H,W) for 'building', 'road', and 'sidewalk'.
         """
         pil = _to_pil_rgb(image)

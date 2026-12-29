@@ -1083,11 +1083,11 @@ class SAMixerHead(nn.Module):
     def _transform_inputs(self, inputs):
         """Transform inputs for decoder.
         Args:
-            inputs (list[Tensor]): List of multi-level img features.
+            inputs: List of multi-level img features.
 
         Returns
         -------
-            Tensor: The transformed inputs
+            The transformed inputs
         """
         if self.input_transform == "resize_concat":
             inputs = [inputs[i] for i in self.in_index]

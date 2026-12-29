@@ -438,7 +438,7 @@ class BuildingProperties:
         return names
 
     def __repr__(self) -> str:
-        """String representation showing key features."""
+        """Represent the object as a String."""
         return (
             f"BuildingFeatures(id={self.building_id}, "
             f"area={self.projected_area:.2f}, "

@@ -14,13 +14,13 @@ class MaterialsDetectionResult:
 
     Attributes
     ----------
-    mask : np.ndarray
+    mask
         2D array (H,W) of integer class IDs (0..N-1).
-    colored : Optional[np.ndarray]
+    colored
         3D array (H,W,3) of RGB visualization. None if not requested.
-    logits : Optional[torch.Tensor]
+    logits
         Raw model logits before argmax. Shape (C,H,W). None if not requested.
-    meta : dict
+    meta
         Extra metadata (image size, thresholds, device, etc.).
     """
 
@@ -35,7 +35,6 @@ class MaterialsDetectionResult:
 
         Returns
         -------
-        Optional[Image.Image]
             A PIL.Image.Image if `colored` is set, else None.
         """
         if self.colored is None:
@@ -48,7 +47,7 @@ class MaterialsDetectionResult:
 
         Parameters
         ----------
-        path : str
+        path
             Path to save the image.
         """
         if self.colored is None:

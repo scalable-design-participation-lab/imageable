@@ -7,6 +7,7 @@ components to avoid actual API calls.
 Run with: python test_public_api.py
 """
 
+import logging
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -43,7 +44,7 @@ def create_mock_camera() -> CameraParameters:
 
 def create_mock_image() -> np.ndarray:
     """Create a mock image."""
-    return np.random.randint(0, 255, (640, 640, 3), dtype=np.uint8)
+    return np.random.default_rng().integers(0, 255, (640, 640, 3), dtype=np.uint8)
 
 
 def create_mock_acquisition_result(from_cache: bool = False) -> ImageAcquisitionResult:
@@ -94,11 +95,12 @@ def test_basic_get_image() -> bool:
             print(f"✓ Camera Pitch: {camera_params.pitch}°")
             print(f"✓ Metadata keys: {list(metadata.keys())}")
             print("✓ TEST 1 PASSED!")
-            return True
 
-        except Exception as e:
-            print(f"✗ TEST 1 FAILED: {e}")
+        except Exception:
+            logging.exception("✗ TEST 1 FAILED")
             return False
+        else:
+            return True
 
 
 def test_get_image_without_metadata() -> bool:
@@ -128,11 +130,12 @@ def test_get_image_without_metadata() -> bool:
             print(f"✓ Image shape: {image.shape}")
             print(f"✓ Image type: {type(image)}")
             print("✓ TEST 2 PASSED!")
-            return True
 
-        except Exception as e:
-            print(f"✗ TEST 2 FAILED: {e}")
+        except Exception:
+            logging.exception("✗ TEST 2 FAILED")
             return False
+        else:
+            return True
 
 
 def test_fast_mode() -> bool:
@@ -152,7 +155,7 @@ def test_fast_mode() -> bool:
         mock_acquire.return_value = create_mock_acquisition_result()
 
         try:
-            image = get_image(
+            get_image(
                 "test_key",
                 footprint,
                 refine_camera=False,
@@ -172,11 +175,12 @@ def test_fast_mode() -> bool:
             print(f"✓ min_sky_ratio: {config.min_sky_ratio}")
             print(f"✓ max_refinement_iterations: {config.max_refinement_iterations}")
             print("✓ TEST 3 PASSED!")
-            return True
 
-        except Exception as e:
-            print(f"✗ TEST 3 FAILED: {e}")
+        except Exception:
+            logging.exception("✗ TEST 3 FAILED")
             return False
+        else:
+            return True
 
 
 def test_with_save_path(tmp_path: Path) -> bool:
@@ -213,11 +217,12 @@ def test_with_save_path(tmp_path: Path) -> bool:
             print("✓ Save path configured correctly")
             print(f"✓ Save directory: {config.save_directory}")
             print("✓ TEST 4 PASSED!")
-            return True
 
-        except Exception as e:
-            print(f"✗ TEST 4 FAILED: {e}")
+        except Exception:
+            logging.exception("✗ TEST 4 FAILED")
             return False
+        else:
+            return True
 
 
 def test_custom_quality_parameters() -> bool:
@@ -258,11 +263,12 @@ def test_custom_quality_parameters() -> bool:
             print(f"✓ min_sky_ratio: {config.min_sky_ratio}")
             print(f"✓ max_refinement_iterations: {config.max_refinement_iterations}")
             print("✓ TEST 5 PASSED!")
-            return True
 
-        except Exception as e:
-            print(f"✗ TEST 5 FAILED: {e}")
+        except Exception:
+            logging.exception("✗ TEST 5 FAILED")
             return False
+        else:
+            return True
 
 
 def test_load_image(tmp_path: Path) -> bool:
@@ -305,18 +311,19 @@ def test_load_image(tmp_path: Path) -> bool:
         assert image.shape == (640, 640, 3), f"Expected shape (640, 640, 3), got {image.shape}"
         assert camera.fov == 90, f"Expected FOV 90, got {camera.fov}"
         assert camera.heading == 45, f"Expected heading 45, got {camera.heading}"
-        assert meta["refinement_success"] == True, "Should load metadata"
+        assert meta["refinement_success"] is True, "Should load metadata"
 
         print("✓ Image loaded successfully")
         print(f"✓ Image shape: {image.shape}")
         print(f"✓ Camera FOV: {camera.fov}°")
         print(f"✓ Camera heading: {camera.heading}°")
         print("✓ TEST 6 PASSED!")
-        return True
 
-    except Exception as e:
-        print(f"✗ TEST 6 FAILED: {e}")
+    except Exception:
+        logging.exception("✗ TEST 6 FAILED")
         return False
+    else:
+        return True
 
 
 def test_acquisition_config() -> bool:
@@ -342,7 +349,7 @@ def test_acquisition_config() -> bool:
         # Test custom config
         custom_config = ImageAcquisitionConfig(
             api_key="custom_key",
-            save_directory="/tmp/test",
+            save_directory="test_images",
             save_intermediate=True,
             overwrite=False,
             min_floor_ratio=0.01,
@@ -351,18 +358,19 @@ def test_acquisition_config() -> bool:
         )
 
         assert custom_config.api_key == "custom_key"
-        assert custom_config.save_directory == "/tmp/test"
+        assert custom_config.save_directory == "test_images"
         assert custom_config.save_intermediate is True
         assert custom_config.overwrite is False
         assert custom_config.min_floor_ratio == 0.01
 
         print("✓ Custom config created correctly")
         print("✓ TEST 7 PASSED!")
-        return True
 
-    except Exception as e:
-        print(f"✗ TEST 7 FAILED: {e}")
+    except Exception:
+        logging.exception("✗ TEST 7 FAILED")
         return False
+    else:
+        return True
 
 
 def test_low_level_api() -> bool:
@@ -405,11 +413,12 @@ def test_low_level_api() -> bool:
             print(f"✓ Result is successful: {result.success}")
             print(f"✓ Image shape: {result.image.shape}")
             print("✓ TEST 8 PASSED!")
-            return True
 
-        except Exception as e:
-            print(f"✗ TEST 8 FAILED: {e}")
+        except Exception:
+            logging.exception("✗ TEST 8 FAILED")
             return False
+        else:
+            return True
 
 
 def run_all_tests() -> bool:
@@ -437,8 +446,8 @@ def run_all_tests() -> bool:
         try:
             passed = test_func()
             results.append((test_name, passed))
-        except Exception as e:
-            print(f"\n✗ {test_name} CRASHED: {e}")
+        except Exception:
+            logging.exception("✗ %s CRASHED", test_name)
             results.append((test_name, False))
 
     # Print summary

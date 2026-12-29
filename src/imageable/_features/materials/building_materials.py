@@ -217,8 +217,8 @@ def get_building_materials_segmentation(properties: BuildingMaterialProperties) 
                     x_bound_left = int(x_bound_left)
                     x_bound_right = int(x_bound_right)
                     if properties.verbose:
-                        print(f"Original FOV: {original_fov}, Restricted FOV: {restricted_fov}")
-                        print(f"Restricting calculations to x bounds: {x_bound_left} to {x_bound_right}")
+                        print(f"Original FOV: {original_fov}, Restricted FOV: {restricted_fov}")  # noqa: T201
+                        print(f"Restricting calculations to x bounds: {x_bound_left} to {x_bound_right}")  # noqa: T201
 
                     mask[:, 0 : int(x_bound_left)] = 0
                     mask[:, int(x_bound_right) :] = 0
@@ -235,7 +235,7 @@ def get_building_materials_segmentation(properties: BuildingMaterialProperties) 
                     mask[:, 0 : int(x_bound_left)] = 0
                     mask[:, int(final_column) :] = 0
                     if properties.verbose:
-                        print(
+                        print(  # noqa: T201
                             f"Restricting calculations based on pixel density starting from column: "
                             f"{x_bound_left}, ending at column: {final_column}"
                         )

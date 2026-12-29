@@ -227,7 +227,14 @@ ignore = [
   "PLR0913", # Allow many arguments (config classes/functions intentionally take many params)
   "PLR0912", # Allow many branches
   "PLR0915", # Allow many statements (large functions)
+  "PLR0911", # Allow many return statements
   "SLF001",  # Allow private member access across modules
+  "UP038",   # Allow tuples of types in isinstance
+  "PTH123",  # Allow open() instead of Path.open()
+  "RUF005",  # Allow + to extend a list
+  "SIM118",  # Allow dictionary.keys() in loops
+  "SIM103",  # Allow if checks that return True or False
+  "PIE808",  # Allow range(0, n)
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -238,6 +245,10 @@ ignore = [
   "PLR2004", # Magic value used in comparison
   "SLF001",  # Allow access to private in tests
   "INP001",  # tests are namespace packages (importmode=importlib), no __init__.py needed
+]
+"test_public_api.py" = [
+  "T201",    # Allow prints that show the progress of the script
+  "PLR2004", # Magic value used in comparison
 ]
 "src/imageable/_models/lcnn/core/**/*.py" = ["ALL"]
 "src/imageable/_models/lcnn/models/**/*.py" = ["ALL"]
@@ -261,7 +272,7 @@ convention = "numpy"
 known-first-party = ["imageable"]
 
 [tool.ruff.lint.pep8-naming]
-extend-ignore-names = ["X", "X_*", "Xn", "K", "K_inv", "C", "H", "W", "N", "B", "T", "Ws", "A"]
+extend-ignore-names = ["X", "X_*", "Xn", "K", "K_inv", "C", "H", "W", "N", "B", "T", "Ws", "A", "F", "FOV", "invK", "L"]
 
 [tool.ruff.format]
 quote-style = "double"

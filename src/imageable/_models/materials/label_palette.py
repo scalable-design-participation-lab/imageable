@@ -7,7 +7,6 @@ def get_material_labels() -> list[str]:
 
     Returns
     -------
-    list[str]
         List of 20 material classes in fixed order.
     """
     return [
@@ -40,7 +39,6 @@ def get_material_palette() -> np.ndarray:
 
     Returns
     -------
-    np.ndarray
         Array of shape (20,3) with RGB values [0-255].
     """
     return np.array(
@@ -76,7 +74,6 @@ def get_class_count() -> int:
 
     Returns
     -------
-    int
         Number of classes (20).
     """
     return len(get_material_labels())

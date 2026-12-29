@@ -88,7 +88,7 @@ def test_building_material_percentages():
     #The sum of the percentages list should equal 1
     #If at some point we decide to multiply the values by 100 this test should be updated.
     total_percentage = sum(percentages_list)
-    print("Total material percentage:", total_percentage)
+    print("Total material percentage:", total_percentage)  # noqa: T201
     assert np.isclose(total_percentage, 1.0)
 
 @pytest.mark.skip(reason="Requires RMSNet model weights that are not available in CI")
@@ -125,8 +125,8 @@ def test_building_material_areas():
 
     target_area = 1113200 *15.0 # 10 degrees converted to meters times height
 
-    print("Total material area:", total_area)
-    print("Difference: ", abs(total_area - target_area))
+    print("Total material area:", total_area)  # noqa: T201
+    print("Difference: ", abs(total_area - target_area))  # noqa: T201
     assert np.isclose(total_area, target_area, rtol = 100)
 
 

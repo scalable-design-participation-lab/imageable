@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
 
 DRACULA_BG = "#282a36"
 DRACULA_FG = "#f8f8f2"
@@ -48,9 +50,8 @@ def _to_matrix(
 
     expected_shape = (len(model_names), n_groups)
     if matrix.shape != expected_shape:
-        raise ValueError(
-            f"`{value_name}` must have shape {expected_shape}, got {matrix.shape}."
-        )
+        msg = f"`{value_name}` must have shape {expected_shape}, got {matrix.shape}."
+        raise ValueError(msg)
     return matrix
 
 
@@ -87,7 +88,7 @@ def plot_grouped_distribution_bars(
     dpi:int = 300
 )->tuple[Figure, Axes]:
     """
-    Grouped distribution bars with simple array/dict inputs.
+    Plot a grouped bar distribution from simple array/dict inputs.
 
     Parameters
     ----------
@@ -109,30 +110,36 @@ def plot_grouped_distribution_bars(
         - "ci": uses `rmse_ci_low` / `rmse_ci_high` (same shape as rmse)
     """
     if len(groups) == 0:
-        raise ValueError("`groups` cannot be empty.")
+        msg = "`groups` cannot be empty."
+        raise ValueError(msg)
     if len(model_names) == 0:
-        raise ValueError("`model_names` cannot be empty.")
+        msg = "`model_names` cannot be empty."
+        raise ValueError(msg)
 
     n_groups = len(groups)
     group_names = [str(g) for g in groups]
     model_names = [str(m) for m in model_names]
 
     if counts is not None and len(counts) != n_groups:
-        raise ValueError("`counts` must have same length as `groups`.")
+        msg = "`counts` must have same length as `groups`."
+        raise ValueError(msg)
     if target_mean is not None and len(target_mean) != n_groups:
-        raise ValueError("`target_mean` must have same length as `groups`.")
+        msg = "`target_mean` must have same length as `groups`."
+        raise ValueError(msg)
 
     value_matrix = _to_matrix(rmse, model_names, n_groups, "values")
 
     if error_mode == "std":
         if rmse_std is None:
-            raise ValueError("`error_mode='std'` requires `rmse_std`.")
+            msg = "`error_mode='std'` requires `rmse_std`."
+            raise ValueError(msg)
         std_matrix = _to_matrix(rmse_std, model_names, n_groups, "std")
         ci_low_matrix = None
         ci_high_matrix = None
     elif error_mode == "ci":
         if rmse_ci_low is None or rmse_ci_high is None:
-            raise ValueError("`error_mode='ci'` requires `rmse_ci_low` and `rmse_ci_high`.")
+            msg = "`error_mode='ci'` requires `rmse_ci_low` and `rmse_ci_high`."
+            raise ValueError(msg)
         ci_low_matrix = _to_matrix(rmse_ci_low, model_names, n_groups, "ci_low")
         ci_high_matrix = _to_matrix(rmse_ci_high, model_names, n_groups, "ci_high")
         std_matrix = None
@@ -213,7 +220,7 @@ def plot_grouped_distribution_bars(
     ax.set_facecolor(bg_color)
 
     containers = []
-    for j, model in enumerate(model_names):
+    for j in range(0,len(model_names)):
         x_pos = x - (group_width / 2) + (j + 0.5) * bar_width
         y = value_matrix[j]
 
@@ -251,7 +258,9 @@ def plot_grouped_distribution_bars(
     ax.tick_params(axis="x", colors=fg_color)
     ax.tick_params(axis="y", colors=fg_color)
     ax.set_xticks(x)
-    ax.set_xticklabels(tick_labels, rotation=0 if use_short_xticks else 20, ha="center" if use_short_xticks else "right")
+    ax.set_xticklabels(
+        tick_labels, rotation=0 if use_short_xticks else 20, ha="center" if use_short_xticks else "right"
+    )
 
     max_value = float(np.nanmax(value_matrix))
     min_value = float(np.nanmin(value_matrix))
@@ -277,7 +286,10 @@ def plot_grouped_distribution_bars(
             rect = containers[best_j].patches[i]
             x_best = rect.get_x() + rect.get_width() / 2
             y_best = rect.get_height()
-            ax.text(x_best, y_best + label_pad, f"{best_val:.2f}", ha="center", va="bottom", fontsize=8, color=fg_color, fontweight="bold")
+            ax.text(
+                x_best, y_best + label_pad, f"{best_val:.2f}",
+                ha="center", va="bottom", fontsize=8, color=fg_color, fontweight="bold"
+            )
 
             for j in range(n_models):
                 if j == best_j:
@@ -307,7 +319,7 @@ def plot_grouped_distribution_bars(
         fig.text(0.01, -0.02, "  |  ".join(mapping_lines), ha="left", va="top", fontsize=8, color=fg_color)
 
     if savepath is not None:
-        fig.savefig(savepath, bbox_inches="tight", pad_inches=0.03, dpi = 300)
+        fig.savefig(savepath, bbox_inches="tight", pad_inches=0.03, dpi = dpi)
 
     if show:
         plt.show()
@@ -346,7 +358,8 @@ def plot_styled_histogram(
     """Plot a histogram with the same high-readability style used in notebooks."""
     arr = np.asarray(values, dtype=float)
     if arr.size == 0:
-        raise ValueError("`values` cannot be empty.")
+        msg = "`values` cannot be empty."
+        raise ValueError(msg)
 
     fig, ax = plt.subplots(figsize=figsize)
     fig.patch.set_facecolor("white")
@@ -375,7 +388,12 @@ def plot_styled_histogram(
             color=left_annotation_color,
             fontsize=annotation_fontsize,
             fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor=left_annotation_color, alpha=0.95),
+            bbox={
+                "boxstyle": "round,pad=0.35",
+                "facecolor": "white",
+                "edgecolor": left_annotation_color,
+                "alpha": 0.95
+            },
         )
 
     if better_right_label is not None and reference_x is not None:
@@ -390,7 +408,12 @@ def plot_styled_histogram(
             color=right_annotation_color,
             fontsize=annotation_fontsize,
             fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor=right_annotation_color, alpha=0.95),
+            bbox={
+                "boxstyle": "round,pad=0.35",
+                "facecolor": "white",
+                "edgecolor": right_annotation_color,
+                "alpha": 0.95
+            },
         )
 
     if xlim is not None:
@@ -444,23 +467,28 @@ def plot_time_series(
     xs = np.asarray(x, dtype=float)
     ys = np.asarray(y, dtype=float)
     if xs.size == 0:
-        raise ValueError("`x` cannot be empty.")
+        msg = "`x` cannot be empty."
+        raise ValueError(msg)
     if xs.size != ys.size:
-        raise ValueError("`x` and `y` must be the same length.")
+        msg = "`x` and `y` must be the same length."
+        raise ValueError(msg)
 
     positions = list(indexes_to_label or [])
     texts = list(labels or [])
     if texts and len(texts) != len(positions):
-        raise ValueError("`labels` must be the same length as `indexes_to_label`.")
+        msg = "`labels` must be the same length as `indexes_to_label`."
+        raise ValueError(msg)
     if any(not 0 <= i < xs.size for i in positions):
-        raise ValueError("`indexes_to_label` holds a position outside the series.")
+        msg = "`indexes_to_label` holds a position outside the series."
+        raise ValueError(msg)
 
     if ax is None:
         fig, ax = plt.subplots(figsize=figsize)
     else:
         parent = ax.get_figure()
         if not isinstance(parent, Figure):
-            raise TypeError("`ax` must belong to a Figure, not a SubFigure.")
+            msg = "`ax` must belong to a Figure, not a SubFigure."
+            raise TypeError(msg)
         fig = parent
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")

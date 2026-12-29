@@ -24,7 +24,7 @@ def get_heading_between_points_euclidean(
 
     Returns
     -------
-    heading : float
+    heading
         Heading angle in degrees, in [0, 360).
     """
     dx = point_2[0] - point_1[0]

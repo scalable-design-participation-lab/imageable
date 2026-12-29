@@ -107,7 +107,7 @@ def segment_horizontally_based_on_pixel_density(
     start_x
         Column index to start traversing from. Default is 0 (leftmost column).
     """
-    assert len(mask.shape) == 2, "Mask must be a 2D array"
+    assert len(mask.shape) == 2, "Mask must be a 2D array"  # noqa: PLR2004
     if(start_x is None):
         start_x = 0
     height, width = mask.shape

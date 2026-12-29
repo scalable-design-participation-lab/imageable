@@ -121,10 +121,9 @@ class LineRefiner:
 
     @staticmethod
     def point_on_line(a: np.ndarray, b: np.ndarray, p: np.ndarray) -> np.ndarray:
-        """From lineRefinement.py lines 235-261"""
+        """From lineRefinement.py lines 235-261."""
         l2 = np.sum((a - b) ** 2)
         if l2 == 0:
-            print("p1 and p2 are the same points")
             return p
 
         t = np.sum((p - a) * (b - a)) / l2
@@ -132,7 +131,7 @@ class LineRefiner:
         return cast("np.ndarray", projection)
 
     def refine_with_vpt(self, line: list[np.ndarray], vpt: np.ndarray) -> list[np.ndarray]:
-        """From lineRefinement.py lines 264-279"""
+        """From lineRefinement.py lines 264-279."""
         a = line[0]
         b = line[1]
         mpt = (a + b) / 2.0

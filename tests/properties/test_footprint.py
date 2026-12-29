@@ -183,7 +183,7 @@ class TestEngineeredProperties:
 
         assert comp > 0
         assert isinstance(comp, float)
-        # Complexity = perimeter / area
+        # The complexity is the perimeter divided by the area
         # For square: 4*side / side² = 4/side
 
     def test_complexity_zero_area(self):

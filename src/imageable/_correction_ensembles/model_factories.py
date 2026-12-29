@@ -7,7 +7,7 @@ except ImportError:  # pragma: no cover - optional dependency
     _has_xgb = False
 
 
-def choose_model_for_cluster_gb(k: int)->GradientBoostingRegressor:
+def choose_model_for_cluster_gb(k: int)->GradientBoostingRegressor:  # noqa: ARG001
     """Legacy/fallback factory based on GradientBoostingRegressor."""
     return GradientBoostingRegressor(random_state=0)
 

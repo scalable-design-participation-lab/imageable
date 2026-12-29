@@ -8,15 +8,14 @@ single-view metrology techniques applied to street-level imagery.
 from __future__ import annotations
 
 import json
+import logging
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
-from numpy.typing import NDArray
 from PIL import Image
-from shapely import Polygon
 
 from imageable._extraction.extract import extract_building_properties
 from imageable._images.acquisition import (
@@ -35,6 +34,11 @@ from imageable._models.lcnn.lcnn_wrapper import LCNNWrapper
 from imageable._models.vpts.vpts_wrapper import VPTSWrapper
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from numpy.typing import NDArray
+    from shapely import Polygon
+
     from imageable._models.height_correction_model import HeightCorrectionModel
 
 # Constants
@@ -42,7 +46,7 @@ MIN_FOCAL_LENGTH = 1
 MAX_FOCAL_LENGTH = 5000
 DEFAULT_FOCAL_LENGTH = 90
 DEFAULT_LINE_SCORE_THRESHOLD = 0.1
-HEURISTICS = {"Mean": np.mean, "Median": np.median, "Min": np.min, "Max": np.max}
+HEURISTICS:dict[str, Callable[..., Any]] = {"Mean": np.mean, "Median": np.median, "Min": np.min, "Max": np.max}
 
 
 @dataclass
@@ -423,6 +427,7 @@ def _predict_line_score_threshold(
         # must be loud.
         raise
     except Exception:
+        logging.exception("Could not predict the line score threshold")
         return DEFAULT_LINE_SCORE_THRESHOLD
 
 

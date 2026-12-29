@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 import numpy as np
@@ -49,8 +50,6 @@ class VPTSWrapper(BaseModelWrapper):
             scores.append(score)
 
         max_index = np.argmax(scores)
-        vpt_vertical_2d = vpts_2d[max_index]
-        vpt_vertical_3d = outputs["vpts_3d"][max_index]
 
         # Now we order the other two vanishing points
         other_indices = [i for i in range(3) if i != max_index]
@@ -106,6 +105,6 @@ class VPTSWrapper(BaseModelWrapper):
             vpts_dict = {"vpts_3d": vpts_3d, "vpts_2d": vpts_2d, "K": K}
 
             return self.postprocess(vpts_dict)
-        except Exception:
-            print("No points detected, returning default values")
+        except (ValueError, TypeError):
+            logging.warning("No points detected, returning default values")
             return {"vpts_3d": np.zeros((3, 3)), "vpts_2d": np.zeros((3, 2)), "K": np.zeros((3, 3))}

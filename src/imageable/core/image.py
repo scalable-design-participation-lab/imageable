@@ -19,11 +19,7 @@ The image acquisition system automatically:
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
-
-import numpy as np
-from shapely.geometry import Polygon
+from typing import TYPE_CHECKING, Any
 
 from imageable._images.acquisition import (
     ImageAcquisitionConfig,
@@ -32,6 +28,12 @@ from imageable._images.acquisition import (
     load_image_with_metadata,
 )
 from imageable._images.camera.camera_parameters import CameraParameters
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import numpy as np
+    from shapely.geometry import Polygon
 
 
 def get_image(
@@ -46,7 +48,12 @@ def get_image(
     max_refinement_iterations: int = 5,
     overwrite: bool = True,
     street_network: Any | None = None,
-) -> tuple[np.ndarray | None, CameraParameters] | tuple[np.ndarray | None, CameraParameters, dict[str, Any]] | np.ndarray | None:
+) -> (
+    tuple[np.ndarray | None, CameraParameters]
+    | tuple[np.ndarray | None, CameraParameters, dict[str, Any]]
+    | np.ndarray
+    | None
+):
     """
     Get street view image for a building footprint.
 
@@ -55,26 +62,26 @@ def get_image(
 
     Parameters
     ----------
-    key : str
+    key
         Google Street View API key.
-    footprint : shapely.Polygon
+    footprint
         Building footprint geometry.
-    save_path : str or Path, optional
+    save_path
         Directory to save the downloaded image and metadata.
-    return_metadata : bool, default=True
+    return_metadata
         Whether to return camera parameters and additional metadata.
-    refine_camera : bool, default=True
+    refine_camera
         Whether to refine camera pitch/FOV to ensure sky and ground are visible.
         Set to False for faster acquisition without quality optimization.
-    min_floor_ratio : float, default=0.00001
+    min_floor_ratio
         Minimum ratio of floor pixels for refinement.
-    min_sky_ratio : float, default=0.1
+    min_sky_ratio
         Minimum ratio of sky pixels for refinement.
-    max_refinement_iterations : int, default=5
+    max_refinement_iterations
         Maximum number of images to fetch during refinement.
-    overwrite : bool, default=True
+    overwrite
         Whether to overwrite existing cached images.
-    street_network : optional
+    street_network
         Optional preloaded street network (city-scale graph or edge
         GeoDataFrame). If provided, image acquisition reuses this network and
         locally clips around each building instead of querying OSMnx for each
@@ -82,43 +89,43 @@ def get_image(
 
     Returns
     -------
-    image : ndarray
+    image
         Street view image as numpy array (H, W, 3) in RGB format.
-    camera_params : CameraParameters
+    camera_params
         Camera parameters used to capture the image (if return_metadata=True).
-    metadata : dict, optional
+    metadata
         Additional metadata about the acquisition.
 
     Examples
     --------
     Basic usage - get an image with automatic refinement:
-    
+
     >>> from imageable import get_image
     >>> from shapely.geometry import Polygon
-    >>> 
+    >>>
     >>> footprint = Polygon([(-71.05, 42.36), (-71.05, 42.37), (-71.04, 42.37), (-71.04, 42.36)])
     >>> image, camera_params, metadata = get_image(api_key, footprint)
     >>> image.shape
     (640, 640, 3)
     >>> camera_params.fov  # Automatically adjusted to show full façade
     90
-    
+
     Fast acquisition without refinement (when you just need any image):
-    
+
     >>> image = get_image(api_key, footprint, refine_camera=False, return_metadata=False)
     >>> # Single API call, no quality optimization
-    
+
     Save images for later analysis:
-    
+
     >>> image, params, meta = get_image(
-    ...     api_key, 
+    ...     api_key,
     ...     footprint,
     ...     save_path="./building_images/building_001"
     ... )
     >>> # Image and metadata saved to disk, can be loaded later with load_image()
-    
+
     Collect multiple images with custom quality thresholds:
-    
+
     >>> images = []
     >>> for footprint in building_footprints:
     ...     img, params = get_image(
@@ -143,7 +150,8 @@ def get_image(
     result = acquire_building_image(footprint, config = config)
 
     if not result.is_valid:
-        raise RuntimeError("Failed to acquire image for building footprint")
+        msg = "Failed to acquire image for building footprint"
+        raise RuntimeError(msg)
 
     if return_metadata:
         return result.image, result.camera_params, result.metadata
@@ -159,39 +167,39 @@ def load_image(
 
     Parameters
     ----------
-    image_path : str or Path
+    image_path
         Path to the image file.
-    metadata_path : str or Path, optional
+    metadata_path
         Path to the metadata JSON file. If None, looks for metadata.json
         in the same directory as the image.
 
     Returns
     -------
-    image : ndarray
+    image
         Image as numpy array (H, W, 3).
-    camera_params : CameraParameters
+    camera_params
         Camera parameters from metadata.
-    metadata : dict
+    metadata
         Full metadata dictionary.
 
     Examples
     --------
     Load a previously acquired image:
-    
+
     >>> from imageable import load_image
     >>> image, camera_params, metadata = load_image("./images/building_1/image.jpg")
     >>> print(f"Camera was at: ({camera_params.latitude}, {camera_params.longitude})")
     >>> print(f"FOV: {camera_params.fov}°, Pitch: {camera_params.pitch}°")
-    
+
     Load with explicit metadata path:
-    
+
     >>> image, params, meta = load_image(
     ...     "./images/img_001.jpg",
     ...     metadata_path="./metadata/img_001_meta.json"
     ... )
-    
+
     Batch load multiple images:
-    
+
     >>> from pathlib import Path
     >>> image_dir = Path("./building_dataset")
     >>> dataset = []
@@ -202,7 +210,8 @@ def load_image(
     result = load_image_with_metadata(image_path, metadata_path)
 
     if not result.is_valid:
-        raise RuntimeError(f"Failed to load image from {image_path}")
+        msg = f"Failed to load image from {image_path}"
+        raise RuntimeError(msg)
 
     return result.image, result.camera_params, result.metadata
 

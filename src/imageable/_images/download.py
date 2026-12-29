@@ -87,6 +87,7 @@ def download_street_view_image(
             )
     except Exception:
         # Fallback to centroid on any error
+        logging.exception("Could not compute the observation point")
         centroid = polygon.centroid
         camera_parameters = CameraParameters(
             latitude=centroid.y,
@@ -175,11 +176,12 @@ def fetch_image(
                 pano_id=metadata_dict.get("pano_id", NA_FIELD),
                 camera_parameters=CameraParameters(**metadata_dict.get("camera_parameters", {})),
             )
-            return img, img_metadata
-        except Exception:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             # Failed to load existing image or metadata, fetching new image
             # just continue; do NOT return
             pass
+        else:
+            return img, img_metadata
     # Base URL for the Google Street View API
     base_url = "https://maps.googleapis.com/maps/api/streetview"
 

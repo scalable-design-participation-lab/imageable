@@ -10,6 +10,8 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 
+MIN_PIXELS_TO_CLUSTER = 2
+
 
 class ImageCalculator:
     """
@@ -238,7 +240,7 @@ class ImageCalculator:
         # Get coordinates of mask pixels
         y_coords, x_coords = np.where(mask)
 
-        if len(x_coords) < 2:
+        if len(x_coords) < MIN_PIXELS_TO_CLUSTER:
             return 0 if len(x_coords) == 0 else 1
 
         # Create feature matrix

@@ -26,12 +26,11 @@ class BaseModelWrapper(ABC):
 
         Parameters
         ----------
-        inputs : Any
+        inputs
             Input data suitable for the model type.
 
         Returns
         -------
-        Any
             Model-specific prediction result.
 
         Raises
@@ -47,7 +46,6 @@ class BaseModelWrapper(ABC):
 
         Returns
         -------
-        bool
             True if the model is loaded and ready to predict; False otherwise.
         """
 
@@ -60,12 +58,11 @@ class BaseModelWrapper(ABC):
 
         Parameters
         ----------
-        inputs : Any
+        inputs
             Raw input data.
 
         Returns
         -------
-        Any
             Preprocessed data ready for model inference.
         """
         return inputs
@@ -79,12 +76,11 @@ class BaseModelWrapper(ABC):
 
         Parameters
         ----------
-        outputs : Any
+        outputs
             Raw model outputs.
 
         Returns
         -------
-        Any
             Processed outputs in a more usable format.
         """
         return outputs

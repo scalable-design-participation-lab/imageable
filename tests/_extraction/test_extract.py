@@ -40,7 +40,7 @@ def simple_polygon():
 
 
 @pytest.fixture
-def neighbor_polygons(simple_polygon):
+def neighbor_polygons():
     """Create a list of neighboring polygons."""
     # Offset polygons for neighbors
     return [
@@ -62,7 +62,7 @@ def neighbor_polygons(simple_polygon):
 @pytest.fixture
 def mock_image():
     """Create a mock RGB image."""
-    return np.random.randint(0, 255, (512, 512, 3), dtype=np.uint8)
+    return np.random.default_rng().integers(0, 255, (512, 512, 3), dtype=np.uint8)
 
 
 @pytest.fixture
@@ -173,7 +173,7 @@ class TestExtractBuildingProperties:
 
     def test_extraction_with_verbose(self, simple_polygon, capsys):
         """Test that verbose mode prints progress."""
-        props = extract_building_properties(
+        extract_building_properties(
             building_id="test_007",
             footprint=simple_polygon,
             verbose=True,
@@ -292,7 +292,7 @@ class TestBatchExtractProperties:
 class TestSavePropertiesBatch:
     """Tests for save_properties_batch function."""
 
-    def test_save_as_json(self, simple_polygon, tmp_path):
+    def test_save_as_json(self, tmp_path):
         """Test saving batch as JSON files."""
         props1 = BuildingProperties(building_id="b001", projected_area=100.0)
         props2 = BuildingProperties(building_id="b002", projected_area=150.0)
@@ -311,7 +311,7 @@ class TestSavePropertiesBatch:
         assert data["building_id"] == "b001"
         assert data["projected_area"] == 100.0
 
-    def test_save_as_csv(self, simple_polygon, tmp_path):
+    def test_save_as_csv(self, tmp_path):
         """Test saving batch as CSV file."""
         props1 = BuildingProperties(building_id="b001", projected_area=100.0)
         props2 = BuildingProperties(building_id="b002", projected_area=150.0)

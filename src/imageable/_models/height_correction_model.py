@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import joblib
 import numpy as np
@@ -17,7 +17,7 @@ from imageable._models.base import BaseModelWrapper
 
 class HeightCorrectionModel(BaseModelWrapper):
 
-    LEGACY_FEATURES_USED = [
+    LEGACY_FEATURES_USED: ClassVar[list[str]] = [
         "unprojected_area",
         "projected_area",
         "longitude_difference",
@@ -35,7 +35,7 @@ class HeightCorrectionModel(BaseModelWrapper):
     ]
 
     # Features used for clustering / correction (in this order)
-    FEATURES_USED = [
+    FEATURES_USED: ClassVar[list[str]] = [
         "unprojected_area",
         "projected_area",
         "longitude_difference",
@@ -111,7 +111,8 @@ class HeightCorrectionModel(BaseModelWrapper):
             model_path = cached
 
         if model_path is None:
-            raise ValueError("Could not download model from huggingface")
+            msg = "Could not download model from huggingface"  # type: ignore[unreachable]
+            raise ValueError(msg)
 
         self.pretrained = joblib.load(model_path)
 
@@ -129,7 +130,8 @@ class HeightCorrectionModel(BaseModelWrapper):
             scaler_path = cached_scaler
 
         if scaler_path is None:
-            raise ValueError("Could not download scaler from huggingface")
+            msg = "Could not download scaler from huggingface"  # type: ignore[unreachable]
+            raise ValueError(msg)
 
         self.scaler = joblib.load(scaler_path)
 
@@ -177,10 +179,11 @@ class HeightCorrectionModel(BaseModelWrapper):
         elif n_features == len(cls.LEGACY_FEATURES_USED):
             schema = cls.LEGACY_FEATURES_USED
         else:
-            raise ValueError(
+            msg = (
                 f"Unsupported feature schema size: {n_features}. "
                 f"Supported sizes: {len(cls.LEGACY_FEATURES_USED)} (legacy), {len(cls.FEATURES_USED)} (current)."
             )
+            raise ValueError(msg)
 
         return np.array(
             [[cls._resolve_feature_value(properties_dictionary, f) for f in schema]],
@@ -234,15 +237,12 @@ class HeightCorrectionModel(BaseModelWrapper):
             properties_dictionary,
             n_features=getattr(self.scaler, "n_features_in_", None),
         )
-        #print(x_raw)
 
         # Scale using the SAME scaler used when you created X_scaled in training
         x_scaled = self.scaler.transform(x_raw)
-        #print(x_scaled)
 
         # Predict the corrected height (ensemble was trained on scaled features)
         corrected_height = self.pretrained.predict(x_scaled)[0]
-        #print(self.pretrained.cluster_centers_)
         corrected_height = float(corrected_height)
         return corrected_height
 

@@ -18,13 +18,13 @@ class PreprocessConfig:
 
     Attributes
     ----------
-    tile_size : int
+    tile_size
         Target square size. Inputs will be resized to (tile_size, tile_size).
-    mean : Tuple[float, float, float]
+    mean
         Per-channel normalization mean in RGB order.
-    std : Tuple[float, float, float]
+    std
         Per-channel normalization std in RGB order.
-    to_float32 : bool
+    to_float32
         If True, convert PIL/np inputs to float32 before tensor conversion.
     """
 
@@ -111,16 +111,15 @@ def preprocess_image(
 
     Parameters
     ----------
-    img : PIL.Image | np.ndarray | Sequence[...]
+    img
         Single image or a list/tuple of images.
-    config : PreprocessConfig
+    config
         Preprocessing configuration.
-    device : str | torch.device | None
+    device
         If provided, move the output tensor to this device.
 
     Returns
     -------
-    torch.Tensor
         For single image: shape (1, 3, tile_size, tile_size)
         For sequence:     shape (N, 3, tile_size, tile_size)
     """
@@ -153,14 +152,13 @@ def denormalize_tensor(
 
     Parameters
     ----------
-    tensor : torch.Tensor
+    tensor
         (N,C,H,W) normalized tensor.
-    mean, std : tuple
+    mean, std
         Per-channel stats used during normalization.
 
     Returns
     -------
-    torch.Tensor
         Denormalized tensor in [0,1] (clamped).
     """
     if tensor.ndim != 4 or tensor.shape[1] != 3:
@@ -179,12 +177,11 @@ def to_numpy_image(tensor: torch.Tensor) -> np.ndarray:
 
     Parameters
     ----------
-    tensor : torch.Tensor
+    tensor
         (3,H,W) or (1,3,H,W) tensor in [0,1].
 
     Returns
     -------
-    np.ndarray
         (H,W,3) uint8 RGB.
     """
     if tensor.ndim == 4 and tensor.shape[0] == 1:

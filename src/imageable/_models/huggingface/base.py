@@ -17,9 +17,9 @@ class HuggingFaceModelWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        model_name : str
+        model_name
             The name or path of the Hugging Face model.
-        device : str, optional
+        device
             The device to load the model onto (e.g., 'cpu' or 'cuda').
         """
 
@@ -34,12 +34,11 @@ class HuggingFaceModelWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        inputs : Any
+        inputs
             Input data suitable for the model type (e.g., string, dict, tensor).
 
         Returns
         -------
-        Any
             Model-specific prediction result.
 
         Raises
@@ -55,7 +54,6 @@ class HuggingFaceModelWrapper(BaseModelWrapper):
 
         Returns
         -------
-        bool
             True if the model is loaded and ready to predict; False otherwise.
         """
 
@@ -66,12 +64,11 @@ class HuggingFaceModelWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        inputs : Any
+        inputs
             Raw input data.
 
         Returns
         -------
-        Any
             Preprocessed data ready for model inference.
         """
 
@@ -82,11 +79,10 @@ class HuggingFaceModelWrapper(BaseModelWrapper):
 
         Parameters
         ----------
-        outputs : Any
+        outputs
             Raw model outputs.
 
         Returns
         -------
-        Any
             Processed outputs in a more usable format.
         """

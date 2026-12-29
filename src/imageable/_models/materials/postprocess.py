@@ -16,19 +16,18 @@ def colorize_mask(
 
     Parameters
     ----------
-    mask : np.ndarray
+    mask
         2D array (H, W) with class ids in [0, N-1].
-    palette : np.ndarray
+    palette
         Array of shape (N, 3) with uint8 RGB rows.
-    background_id : Optional[int], default=None
+    background_id
         If provided, any pixel with this class id will be colored with `background_color`
         (or black if `background_color` is None), without indexing into the palette.
-    background_color : Optional[Tuple[int, int, int]], default=None
+    background_color
         RGB color for `background_id`. If None and `background_id` is provided, uses (0,0,0).
 
     Returns
     -------
-    np.ndarray
         Color image of shape (H, W, 3), dtype uint8.
 
     Raises
@@ -84,21 +83,20 @@ def apply_gate_masks(
 
     Parameters
     ----------
-    materials_mask : np.ndarray
+    materials_mask
         2D array (H, W) of class ids (uint8/int).
-    gate : Optional[Dict[str, np.ndarray]]
+    gate
         Dict of boolean masks (H, W) with any subset of keys {"building","road","sidewalk"}.
         If None or empty, the input mask is returned unchanged.
-    logic : str, default="mask_keep"
+    logic
         How to combine gates:
           - "mask_keep": keep labels where ANY gate is True; set outside to `outside_id`.
           - "mask_zero_out": alias of "mask_keep" (kept for compatibility).
-    outside_id : int, default=0
+    outside_id
         Class id to assign outside allowed regions.
 
     Returns
     -------
-    np.ndarray
         Gated mask (H, W), same dtype as input.
 
     Raises

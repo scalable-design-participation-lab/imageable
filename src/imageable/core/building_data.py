@@ -10,15 +10,15 @@ Provides explicit input-specific functions following the pattern:
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from shapely.geometry import shape
+from shapely.geometry import Polygon, shape
 
-from imageable._extraction.building import BuildingProperties
 from imageable._extraction.extract import extract_building_properties
 from imageable._features.materials.building_materials import (
     BuildingMaterialProperties,
@@ -26,10 +26,14 @@ from imageable._features.materials.building_materials import (
 )
 from imageable._images.image import CameraParameters  # type: ignore[attr-defined]
 
+if TYPE_CHECKING:
+    from imageable._extraction.building import BuildingProperties
+
 # Type aliases
 OutputFormat = Literal["gdf", "geojson", "dict"]
 HeightMode = Literal["svi", "cluster_then_predict", "cluster_then_predict_yolo","footprint_based"]
 ProviderType = Literal["google_street_view"]
+HeightAggregationHeuristic = Literal["Mean", "Median", "Min", "Max"]
 
 
 # =============================================================================
@@ -44,7 +48,7 @@ def get_building_data_from_gdf(
     id_column: str | None = None,
     neighbor_radius: float = 100.0,
     output_format: OutputFormat = "gdf",
-    height_mode: HeightMode = "svi",
+    height_mode: HeightMode = "cluster_then_predict_yolo",
     verbose: bool = False,
     all_city_buildings_gdf: gpd.GeoDataFrame | None = None,
     pictures_directory: str | Path | None = None,
@@ -55,32 +59,31 @@ def get_building_data_from_gdf(
 
     Parameters
     ----------
-    gdf : GeoDataFrame
+    gdf
         Building footprints with geometry column.
-    image_key : str
+    image_key
         Google Street View API key for image acquisition.
-    provider: str, default = "google_street_view"
+    provider
         Provider for street view imagery.
-    id_column : str, optional
+    id_column
         Column name for building IDs. Auto-generates if not provided.
-    neighbor_radius : float, default=100.0
+    neighbor_radius
         Radius for neighbor analysis in meters.
-    output_format : {"gdf", "geojson", "dict"}, default="gdf"
+    output_format
         Output format for results.
-    height_mode: HeightMode, default = "svi"
+    height_mode
         Method for height estimation.
-    verbose : bool, default=False
+    verbose
         Print progress information.
-    all_city_buildings_gdf: GeoDataFrame, optional
+    all_city_buildings_gdf
         GeoDataFrame containing all city buildings for improved neighbor analysis.
-    pictures_directory: str | Path, optional
+    pictures_directory
         Directory to save fetched images and metadata when using the API.
-    images_dir: str | Path, optional
+    images_dir
         Directory containing pre-downloaded images named by building ID. If provided, image_key is ignored.
 
     Returns
     -------
-    GeoDataFrame | dict | list[dict]
         Building properties in requested format.
 
     Examples
@@ -91,10 +94,12 @@ def get_building_data_from_gdf(
     >>> print(result.columns)
     """
     if not isinstance(gdf, gpd.GeoDataFrame):
-        raise TypeError(f"Expected GeoDataFrame, got {type(gdf).__name__}")
+        msg = f"Expected GeoDataFrame, got {type(gdf).__name__}"
+        raise TypeError(msg)
 
     if gdf.empty:
-        raise ValueError("GeoDataFrame is empty")
+        msg = "GeoDataFrame is empty"
+        raise ValueError(msg)
 
     images_dir = Path(images_dir) if images_dir is not None else None
 
@@ -120,7 +125,7 @@ def get_building_data_from_geojson(
     id_column: str | None = None,
     neighbor_radius: float = 100.0,
     output_format: OutputFormat = "gdf",
-    height_mode: HeightMode = "svi",
+    height_mode: HeightMode = "cluster_then_predict_yolo",
     provider: ProviderType = "google_street_view",
     verbose: bool = False,
     all_city_buildings_gdf: str | Path | dict[str, Any] | gpd.GeoDataFrame| None = None,
@@ -132,22 +137,21 @@ def get_building_data_from_geojson(
 
     Parameters
     ----------
-    source : str | Path | dict
+    source
         Path to GeoJSON file or GeoJSON dict/FeatureCollection.
-    image_key : str
+    image_key
         Google Street View API key for image acquisition.
-    id_column : str, optional
+    id_column
         Property name for building IDs. Auto-generates if not provided.
-    neighbor_radius : float, default=100.0
+    neighbor_radius
         Radius for neighbor analysis in meters.
-    output_format : {"gdf", "geojson", "dict"}, default="gdf"
+    output_format
         Output format for results.
-    verbose : bool, default=False
+    verbose
         Print progress information.
 
     Returns
     -------
-    GeoDataFrame | dict | list[dict]
         Building properties in requested format.
 
     Examples
@@ -186,7 +190,7 @@ def get_building_data_from_file(
     id_column: str | None = None,
     neighbor_radius: float = 100.0,
     output_format: OutputFormat = "gdf",
-    height_mode: HeightMode = "svi",
+    height_mode: HeightMode = "cluster_then_predict_yolo",
     verbose: bool = False,
     all_city_buildings_gdf: str | Path | dict[str, Any] | gpd.GeoDataFrame | None = None,
 ) -> gpd.GeoDataFrame | dict[str, Any] | list[dict[str, Any]]:
@@ -198,22 +202,21 @@ def get_building_data_from_file(
 
     Parameters
     ----------
-    footprints_path : str | Path
+    footprints_path
         Path to footprints file (GeoJSON, Shapefile, etc.).
-    images_dir : str | Path
+    images_dir
         Directory containing street view images named by building ID.
-    id_column : str, optional
+    id_column
         Column name for building IDs. Must match image filenames.
-    neighbor_radius : float, default=100.0
+    neighbor_radius
         Radius for neighbor analysis in meters.
-    output_format : {"gdf", "geojson", "dict"}, default="gdf"
+    output_format
         Output format for results.
-    verbose : bool, default=False
+    verbose
         Print progress information.
 
     Returns
     -------
-    GeoDataFrame | dict | list[dict]
         Building properties in requested format.
 
     Examples
@@ -228,9 +231,11 @@ def get_building_data_from_file(
     images_dir = Path(images_dir)
 
     if not footprints_path.exists():
-        raise FileNotFoundError(f"Footprints file not found: {footprints_path}")
+        msg = f"Footprints file not found: {footprints_path}"
+        raise FileNotFoundError(msg)
     if not images_dir.exists():
-        raise FileNotFoundError(f"Images directory not found: {images_dir}")
+        msg = f"Images directory not found: {images_dir}"
+        raise FileNotFoundError(msg)
 
     gdf = _load_geojson_to_gdf(footprints_path)
 
@@ -261,7 +266,7 @@ def _extract_building_data_core(
     id_column: str | None = None,
     neighbor_radius: float = 100.0,
     output_format: OutputFormat = "gdf",
-    height_mode: HeightMode = "svi",
+    height_mode: HeightMode = "cluster_then_predict_yolo",
     provider: ProviderType = "google_street_view",
     verbose: bool = False,
     all_city_buildings_gdf: gpd.GeoDataFrame | None = None,
@@ -269,7 +274,6 @@ def _extract_building_data_core(
 ) -> gpd.GeoDataFrame | dict[str, Any] | list[dict[str, Any]]:
     """
     Core extraction logic shared by all public functions.
-
     Either image_key OR images_dir should be provided, not both.
     Height estimation runs automatically when image_key is provided.
     """
@@ -290,12 +294,13 @@ def _extract_building_data_core(
 
     results: list[BuildingProperties] = []
 
-    for i, (idx, row) in enumerate(gdf.iterrows()):
+    for i in range(0,len(gdf)):
+        row = gdf.iloc[i]
         building_id = ids[i]
         polygon = row.geometry
 
         if verbose:
-            print(f"[{i+1}/{len(gdf)}] Processing {building_id}...")
+            print(f"[{i+1}/{len(gdf)}] Processing {building_id}...")  # noqa: T201
 
 
         # Get image based on source
@@ -319,6 +324,7 @@ def _extract_building_data_core(
                     else:
                         has_image = True
                 except Exception:
+                    logging.exception("Could not read the pixels of the image of %s", building_id)
                     image = None
                     metadata = None
                     has_image = False
@@ -336,10 +342,6 @@ def _extract_building_data_core(
                 pictures_directory=per_building_dir,
             )
 
-            #print("DEBUG after fetch: image None?", image is None, "metadata None?", metadata is None)
-            #print("DEBUG metadata keys:", None if metadata is None else list(metadata.keys()))
-            #print("DEBUG has camera_parameters?", False if metadata is None else ("camera_parameters" in metadata and metadata["camera_parameters"] is not None))
-            #print("DEBUG: building", building_id, "images_dir exists?", per_building_dir.exists() if per_building_dir else None)
             if image is None or not _has_valid_imagery(metadata):
                 image = None
                 metadata = None
@@ -355,11 +357,12 @@ def _extract_building_data_core(
                     else:
                         has_image = True
                 except Exception:
+                    logging.exception("Could not read the pixels of the image of %s", building_id)
                     image = None
                     metadata = None
                     has_image = False
         elif(verbose):
-            print("  No valid image source available, skipping image-based properties.")
+            print("  No valid image source available, skipping image-based properties.")  # noqa: T201
 
         # Estimate height when API key is available or local cache is present
         height = None
@@ -379,7 +382,7 @@ def _extract_building_data_core(
             )
         elif image_key and has_image:
             if verbose:
-                print("  Estimating height...")
+                print("  Estimating height...")  # noqa: T201
             camera_parameters_dictionary = metadata.get("camera_parameters", None) if metadata is not None else None
             height, svi_height = _estimate_height(
                 polygon,
@@ -395,7 +398,7 @@ def _extract_building_data_core(
 
 
         if verbose:
-            print(f"  Height: {height}")
+            print(f"  Height: {height}")  # noqa: T201
         # Estimate the building materialpercentages
         materials_dictionary = None
         areas_dict = None
@@ -434,7 +437,11 @@ def _extract_building_data_core(
 
                 materials_dictionary = get_building_materials_segmentation(building_material_properties)
                 #Verify that we have a dictionary with percentages and areas
-                if(isinstance(materials_dictionary, dict) and materials_dictionary.get("percentages") is not None and materials_dictionary.get("areas") is not None):
+                if(
+                    isinstance(materials_dictionary, dict)
+                    and materials_dictionary.get("percentages") is not None
+                    and materials_dictionary.get("areas") is not None
+                ):
                     percentages_dict = materials_dictionary.get("percentages")
                     areas_dict = materials_dictionary.get("areas")
                     units = materials_dictionary.get("areas_units", "m2")
@@ -444,7 +451,7 @@ def _extract_building_data_core(
                     units = None
 
         if verbose:
-            print(f"  Materials: {materials_dictionary}")
+            print(f"  Materials: {materials_dictionary}")  # noqa: T201
         # Extract properties
         props = extract_building_properties(
             building_id=building_id,
@@ -477,7 +484,8 @@ def _load_geojson_to_gdf(source: str | Path | dict[str, Any] | gpd.GeoDataFrame)
         if source.get("type") in ("Polygon", "MultiPolygon"):
             # Single geometry
             return gpd.GeoDataFrame(geometry=[shape(source)])
-        raise ValueError(f"Unsupported GeoJSON type: {source.get('type')}")
+        msg = f"Unsupported GeoJSON type: {source.get('type')}"
+        raise ValueError(msg)
 
     if isinstance(source, gpd.GeoDataFrame):
         return source
@@ -485,7 +493,8 @@ def _load_geojson_to_gdf(source: str | Path | dict[str, Any] | gpd.GeoDataFrame)
     # File path
     path = Path(source)
     if not path.exists():
-        raise FileNotFoundError(f"GeoJSON file not found: {path}")
+        msg = f"GeoJSON file not found: {path}"
+        raise FileNotFoundError(msg)
     return gpd.read_file(path)
 
 
@@ -532,7 +541,7 @@ def _fetch_street_view_image(polygon: Any, api_key: str) -> np.ndarray | None:
             save_path=None,
         )
         return result.get("image")  # type: ignore[union-attr]
-    except Exception:
+    except (OSError, ValueError):
         return None
 
 
@@ -574,7 +583,7 @@ def _fetch_street_view_image_and_metadata(
         api_key,
         pictures_directory=pictures_directory,  # type: ignore[arg-type]
         save_reel=False,
-        overwrite_images=False if pictures_directory is None else True,
+        overwrite_images=pictures_directory is not None,
         confidence_detection=0.1,
         max_number_of_images=5,
         polygon_buffer_constant=20,
@@ -600,16 +609,50 @@ def _fetch_street_view_image_and_metadata(
     return image, metadata
 
 def _estimate_height(
-        polygon: Any,
+        polygon: Polygon,
         api_key: str,
         building_id: str,
         verbose: bool = False,
-        all_buildings: Any = None,
-        image: Any = None,
+        all_buildings: list[Polygon]|None = None,
+        image: np.ndarray|None = None,
         camera_parameters: dict[str, Any] | None = None,
-        height_mode: HeightMode = "svi",
+        height_mode: HeightMode = "cluster_then_predict_yolo",
         provider: ProviderType = "google_street_view",
+        aggregation_heuristic: HeightAggregationHeuristic = "Min"
 ) -> tuple[float | None, float | None]:
+    """
+    Compute the corrected height and the raw SVI height.
+
+    Parameters
+    ----------
+    polygon
+        The footprint of the polygon.
+    api_key
+        The api_key of the image provider (default: Google Street View).
+    building_id
+        Identifier of the building, which is used in the correction stage.
+    verbose
+        Shows progress messages and figures with results for SVI height estimation and material segmentation.
+    all_buildings
+        A list of all the city's footprints (polygons), which allows to compute contextual footprint features.
+    image
+        Front view image of the building.
+    camera_parameters
+        Camera parameters used to retrieve images and compute image-derived features.
+    height_mode
+        Height estimation method (default: cluster-then-predict-yolo).
+    provider
+        Provider of street view imagery (default: google_street_view).
+    aggregation_heuristic
+        Heuristic used to aggregate distinct vertical lines measured in building's image.
+
+    Returns
+    -------
+    corrected_height
+        Height corrected via CTP. If height_mode is SVI the svi_height corrected height is equal to svi_height.
+    svi_height
+        Uncorrected height calculated via single view metrology.
+    """
     from imageable._features.height.building_height import (
         HeightEstimationParameters,
         building_height_from_single_view,
@@ -619,9 +662,14 @@ def _estimate_height(
     from imageable._images.camera.camera_parameters import CameraParameters as GSVCameraParameters
     from imageable._models.huggingface.yolo_segmentation import YOLOSegmentationWrapper
 
-    if(provider != "google_street_view" and height_mode in ("svi", "cluster_then_predict", "cluster_then_predict_yolo")):  # type: ignore[unreachable]
-        if(verbose):  # type: ignore[unreachable]
-            print("  Height estimation is currently only supported for Google Street View imagery. Skipping height estimation.")
+    if(
+        provider != "google_street_view"
+        and height_mode in ("svi", "cluster_then_predict", "cluster_then_predict_yolo")  # type: ignore[unreachable]
+    ):
+        logging.warning(  # type: ignore[unreachable]
+            "Height estimation is currently only supported for Google Street View imagery. "
+            "Skipping height estimation."
+        )
         return None, None
 
     svi_height = None
@@ -630,6 +678,7 @@ def _estimate_height(
             gsv_api_key=api_key,
             footprint=polygon,
             verbose=verbose,
+            heuristic = aggregation_heuristic
         )
 
         if image is not None:
@@ -643,26 +692,28 @@ def _estimate_height(
 
         if image is not None:
             if isinstance(camera_parameters, dict):
-                h, w = image.shape[:2]
+                height:int
+                width:int
+                height, width = image.shape[:2]
                 camera_params = GSVCameraParameters(
                     longitude=float(camera_parameters.get("longitude", polygon.centroid.x)),
                     latitude=float(camera_parameters.get("latitude", polygon.centroid.y)),
                     fov=float(camera_parameters.get("fov", 90)),
                     heading=float(camera_parameters.get("heading", 0)),
                     pitch=float(camera_parameters.get("pitch", 0)),
-                    width=int(camera_parameters.get("width", w)),
-                    height=int(camera_parameters.get("height", h)),
+                    width=int(camera_parameters.get("width", width)),
+                    height=int(camera_parameters.get("height", height)),
                 )
             else:
-                h, w = image.shape[:2]
+                height, width = image.shape[:2]
                 camera_params = GSVCameraParameters(
                     longitude=float(polygon.centroid.x),
                     latitude=float(polygon.centroid.y),
                     fov=90,
                     heading=0,
                     pitch=0,
-                    width=w,
-                    height=h,
+                    width=width,
+                    height=height,
                 )
             params.camera_parameters = camera_params
 
@@ -697,11 +748,10 @@ def _estimate_height(
             return corrected_height, svi_height
         if height_mode == "footprint_based":
             if verbose:
-                print("Footprint-based ")
+                print("Footprint-based ")  # noqa: T201
             return None, None
-    except Exception as e:
-        if verbose:
-            print("_estimate_height error:", e)
+    except Exception:
+        logging.exception("Could not estimate the height of %s", building_id)
         return None, svi_height
     return None, None
 
@@ -733,7 +783,7 @@ def _format_output(
             "features": features,
         }
 
-    # gdf (default)
+    # The default is gdf
     df = pd.DataFrame(records)
     return gpd.GeoDataFrame(
         df,

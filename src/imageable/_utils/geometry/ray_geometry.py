@@ -1,4 +1,5 @@
 import itertools
+import logging
 import math
 from collections.abc import Iterator
 
@@ -7,6 +8,8 @@ import numpy as np
 from shapely.geometry import LineString, MultiPoint, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
+
+MIN_HIT_DISTANCE = 1e-12
 
 
 def _iter_lines(geom: BaseGeometry)->Iterator[LineString]:
@@ -85,6 +88,7 @@ def get_closest_intersected_line(
         idxs = list(boundaries.sindex.intersection(ray.bounds))
         candidates = boundaries.iloc[idxs]
     except Exception:
+        logging.exception("Could not use the spatial index of the boundaries")
         candidates = boundaries
 
     best_dist = np.inf
@@ -105,7 +109,7 @@ def get_closest_intersected_line(
             _, p_on_inter = nearest_points(origin, inter)
             d = origin.distance(p_on_inter)
             # Ignore intersections at the origin itself unless you want to treat that as a hit
-            if d < best_dist and d > 1e-12:
+            if d < best_dist and d > MIN_HIT_DISTANCE:
                 best_dist = d
                 best_line = line
                 best_hit_point = p_on_inter

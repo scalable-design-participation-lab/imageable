@@ -3,8 +3,8 @@ Tests for BuildingProperties dataclass.
 """
 
 import json
-import os
 import tempfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -367,10 +367,10 @@ class TestSerialization:
             filepath = f.name
 
         try:
-            json_str = props.to_json(filepath)
+            props.to_json(filepath)
 
             # Verify file was created
-            assert os.path.exists(filepath)
+            assert Path(filepath).exists()
 
             # Verify content
             with open(filepath) as f:
@@ -380,8 +380,8 @@ class TestSerialization:
             assert content["building_height"] == 20.5
             assert content["building_id"] == "test_001"
         finally:
-            if os.path.exists(filepath):
-                os.remove(filepath)
+            if Path(filepath).exists():
+                Path(filepath).unlink()
 
     def test_from_dict(self):
         """Test creating from dictionary."""
@@ -440,8 +440,8 @@ class TestSerialization:
             assert props.building_id == "test_001"
             assert props.neighbor_count == 3
         finally:
-            if os.path.exists(filepath):
-                os.remove(filepath)
+            if Path(filepath).exists():
+                Path(filepath).unlink()
 
     def test_roundtrip_dict(self):
         """Test dictionary serialization roundtrip."""
@@ -477,8 +477,8 @@ class TestSerialization:
             assert restored.building_height == original.building_height
             assert restored.building_id == original.building_id
         finally:
-            if os.path.exists(filepath):
-                os.remove(filepath)
+            if Path(filepath).exists():
+                Path(filepath).unlink()
 
 
 class TestFeatureVector:
